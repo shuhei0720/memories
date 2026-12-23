@@ -8,6 +8,7 @@ import {
   logIn,
   newDevice,
   publish,
+  readQr,
   section,
   setUpOwner,
   startViewing,
@@ -207,6 +208,178 @@ test.describe("画面のファイルが届かないとき", () => {
 });
 
 test.describe("編集中に通信が乱れたとき", () => {
+  test("URLの作り直しの応答が届かなくても、画面のURLとカードは実際のURLに合わせ直す。作り直しの途中は、カードを作れない", async ({
+    page,
+  }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const save = publishing.getByRole("button", { name: "カードを保存する" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const old = (await page.getByTestId("share-url").innerText()).trim();
+    await make.click();
+    expect((await readQr(card)).text).toBe(old);
+
+    // URLの作り直しを、サーバーには届くが応答が届かない状態にする。合図を出すまでは、送るのも止めておく
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/page/slug", async (route) => {
+      await held;
+      await route.fetch();
+      await route.abort("connectionreset");
+    });
+    await publishing.getByRole("button", { name: "URLを作り直す" }).click();
+    await publishing.getByRole("button", { name: "作り直す", exact: true }).click();
+
+    // 作り直しの途中は、古いURLのカードを作ることも保存することもできない
+    await expect(make).toBeDisabled();
+    await expect(save).toBeDisabled();
+    release();
+
+    // 応答は届かなかったが、サーバーでは作り直されている。画面を実際のURLに合わせ直し、前のカードは出したままにしない
+    await expect(page.getByTestId("publish-message")).toContainText("いまの実際の状態を表示しています");
+    await expect(page.getByTestId("share-url")).not.toHaveText(old);
+    await expect(card).toHaveCount(0);
+    const renewed = (await page.getByTestId("share-url").innerText()).trim();
+    await make.click();
+    expect((await readQr(card)).text).toBe(renewed);
+
+    // 合わせ直したURLは、再読み込みしても同じ（サーバーの実際のURL）
+    await page.reload();
+    await expect(page.getByTestId("share-url")).toHaveText(renewed);
+  });
+
+  test("URLの作り直しの応答が届かず、状態の取り直しもできなかったら、作ってあるカードは出したままにしない", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const old = (await page.getByTestId("share-url").innerText()).trim();
+    await make.click();
+    expect((await readQr(card)).text).toBe(old);
+
+    // 作り直しはサーバーに届くが、応答が届かない。続く状態の取り直しも届かない（圏外になった）
+    await page.route("**/api/page/slug", async (route) => {
+      await route.fetch();
+      await page.context().setOffline(true);
+      await route.abort("connectionreset");
+    });
+    await publishing.getByRole("button", { name: "URLを作り直す" }).click();
+    await publishing.getByRole("button", { name: "作り直す", exact: true }).click();
+
+    // 画面のURLは古いままだが、そのURLのカードは出したままにせず、確かめられないことを知らせる
+    await expect(page.getByTestId("publish-message")).toContainText("操作が反映されたか確かめられません");
+    await expect(card).toHaveCount(0);
+    await expect(publishing.getByRole("button", { name: "カードを保存する" })).toHaveCount(0);
+
+    // 通信が戻ってからカードを作ると、実際のURL（作り直されたURL）に合わせ直して作る
+    await page.context().setOffline(false);
+    await make.click();
+    await expect(page.getByTestId("share-url")).not.toHaveText(old);
+    const renewed = (await page.getByTestId("share-url").innerText()).trim();
+    expect((await readQr(card)).text).toBe(renewed);
+  });
+
+  test("カードを作るためにサーバーへ確かめているあいだは、公開まわりの操作ができない", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+
+    // 確かめる通信（編集用のページの取得）を、合図を出すまで止めておく
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/page", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await publishing.getByRole("button", { name: "カードを作る" }).click();
+    await expect(publishing.getByText("カードを作っています…")).toBeVisible();
+    await expect(publishing.getByRole("button", { name: "URLを作り直す" })).toBeDisabled();
+    await expect(publishing.getByRole("button", { name: "非公開に戻す" })).toBeDisabled();
+    await expect(publishing.getByRole("button", { name: "合言葉を保存" })).toBeDisabled();
+    await expect(card).toHaveCount(0);
+
+    // 確かめ終わると、カードができ、操作もまたできる
+    release();
+    await expect(card).toBeVisible();
+    await expect(publishing.getByRole("button", { name: "URLを作り直す" })).toBeEnabled();
+    await expect(publishing.getByText("カードを作っています…")).toHaveCount(0);
+  });
+
+  test("カードを作れなかったときは知らせ、もう一度押すと作れる（圏外のとき・画像にできなかったとき）", async ({ page }) => {
+    // 画像にする処理（canvas の toBlob）を、合図のあいだだけ失敗させる
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
+        if ((window as unknown as { __failCard?: boolean }).__failCard) callback(null);
+        else original.call(this, callback, ...rest);
+      };
+    });
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const notice = page.getByTestId("card-notice");
+    const url = (await page.getByTestId("share-url").innerText()).trim();
+
+    // 圏外では、URLがいまも使えるかを確かめられないので、作らない
+    await page.context().setOffline(true);
+    await make.click();
+    await expect(notice).toContainText("カードを作れませんでした");
+    await expect(card).toHaveCount(0);
+    await page.context().setOffline(false);
+
+    // 通信が戻ってもう一度押すと作れ、知らせは消える
+    await make.click();
+    expect((await readQr(card)).text).toBe(url);
+    await expect(notice).toHaveCount(0);
+
+    // カードが出ているときに、同じ内容のまま圏外でもう一度押したら、前のカードは残さない
+    // （URLがいまも使えるかを確かめられていないカードを、保存させない）
+    await page.context().setOffline(true);
+    await make.click();
+    await expect(notice).toContainText("カードを作れませんでした");
+    await expect(card).toHaveCount(0);
+    await expect(publishing.getByRole("button", { name: "カードを保存する" })).toHaveCount(0);
+    await page.context().setOffline(false);
+    await make.click();
+    expect((await readQr(card)).text).toBe(url);
+
+    // 画像にできなかったときも、知らせる（一言を変えて、作り直す）
+    await page.evaluate(() => {
+      (window as unknown as { __failCard?: boolean }).__failCard = true;
+    });
+    await publishing.getByLabel("カードに添える一言").fill("テストの一言");
+    await expect(card).toHaveCount(0);
+    await make.click();
+    await expect(notice).toContainText("カードを作れませんでした");
+    await expect(card).toHaveCount(0);
+
+    // もう一度押すと作れ、知らせは消える
+    await page.evaluate(() => {
+      (window as unknown as { __failCard?: boolean }).__failCard = false;
+    });
+    await make.click();
+    expect((await readQr(card)).text).toBe(url);
+    await expect(notice).toHaveCount(0);
+  });
+
   test("保存の応答が届かなくても、続きを書いて保存でき、自分の保存と衝突したことにならない", async ({ page }) => {
     await setUpOwner(page);
 

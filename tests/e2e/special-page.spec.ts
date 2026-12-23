@@ -5,8 +5,10 @@ import {
   addPhotos,
   answerQuestion,
   fillStory,
+  logIn,
   newDevice,
   publish,
+  readQr,
   section,
   setPassphrase,
   setUpOwner,
@@ -325,6 +327,194 @@ test.describe("特設ページを作って見せる", () => {
     await page.getByRole("button", { name: "プレビュー" }).click();
     await startViewing(page);
     await expect.poll(asked).toEqual(["screen"]);
+  });
+
+  test("公開すると、相手に渡すカード（QRコードとURLを載せた画像）を作って保存できる", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    await waitSaved(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const shareUrl = async () => (await page.getByTestId("share-url").innerText()).trim();
+
+    // 公開する前は、カードを作れない（開けないURLを渡してしまわないように）
+    await expect(make).toHaveCount(0);
+    await publish(page);
+    const url = await shareUrl();
+
+    // 写真のL判の大きさの画像ができ、QRコードを読み取ると相手に渡すURLになる
+    await make.click();
+    await expect(card).toBeVisible();
+    expect(await readQr(card)).toEqual({ width: 1051, height: 1500, text: url });
+
+    // 画像を保存できる
+    const download = page.waitForEvent("download");
+    await publishing.getByRole("button", { name: "カードを保存する" }).click();
+    expect((await download).suggestedFilename()).toBe("card.png");
+
+    // 添える一言を変えたら、前のカードは出したままにしない
+    await publishing.getByLabel("カードに添える一言").fill("テストの一言");
+    await expect(card).toHaveCount(0);
+    await make.click();
+    await expect(card).toBeVisible();
+
+    // URLを作り直したら、前のURLのカードは出したままにしない。作り直すと、新しいURLのカードになる
+    await publishing.getByRole("button", { name: "URLを作り直す" }).click();
+    await publishing.getByRole("button", { name: "作り直す", exact: true }).click();
+    await expect(page.getByTestId("share-url")).not.toHaveText(url);
+    await expect(card).toHaveCount(0);
+    const renewed = await shareUrl();
+    await make.click();
+    expect((await readQr(card)).text).toBe(renewed);
+  });
+
+  test("共有の画面が使える端末では、カードの画像を共有の画面に渡す（やめたら何もしない。渡せなければファイルとして保存する）", async ({
+    page,
+  }) => {
+    // 共有の画面（スマホのOSの機能）の代わりに、渡されたものを記録する。window.__shareResult で成り行きを切り替える
+    await page.addInitScript(() => {
+      const state = window as unknown as { __shared: string[]; __shareResult: string };
+      state.__shared = [];
+      state.__shareResult = "ok";
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: (data: ShareData) => {
+          const files = data.files ?? [];
+          state.__shared.push(files.map((file) => `${file.name}|${file.type}|${file.size > 1000}`).join(","));
+          if (state.__shareResult === "ok") return Promise.resolve();
+          return Promise.reject(new DOMException("テスト用の失敗", state.__shareResult));
+        },
+      });
+    });
+    await setUpOwner(page);
+    await fillStory(page);
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    await publishing.getByRole("button", { name: "カードを作る" }).click();
+    const save = publishing.getByRole("button", { name: "カードを保存する" });
+    const shared = () => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared);
+    const setResult = (result: string) =>
+      page.evaluate((value) => {
+        (window as unknown as { __shareResult: string }).__shareResult = value;
+      }, result);
+    let downloads = 0;
+    page.on("download", () => {
+      downloads += 1;
+    });
+
+    // 共有の画面に、カードの画像（PNG）だけを渡す。URLの文字などは渡さない
+    await save.click();
+    await expect.poll(shared).toEqual(["card.png|image/png|true"]);
+
+    // 共有の画面を閉じてやめたときは、何もしない
+    await setResult("AbortError");
+    await save.click();
+    await expect.poll(shared).toHaveLength(2);
+
+    // 前の共有の画面がまだ開いている扱いのとき（つづけて押した）は、保存はせず、長押しでも保存できることを案内する
+    await expect(page.getByTestId("card-notice")).toHaveCount(0);
+    await setResult("InvalidStateError");
+    await save.click();
+    await expect.poll(shared).toHaveLength(3);
+    await expect(page.getByTestId("card-notice")).toContainText("カードの画像を長押しして保存してください");
+
+    // 共有の画面に渡せなかったときは、ファイルとして保存し、写真に入れる方法を案内する
+    await setResult("NotAllowedError");
+    const download = page.waitForEvent("download");
+    await save.click();
+    expect((await download).suggestedFilename()).toBe("card.png");
+    await expect(page.getByTestId("card-notice")).toContainText("ファイルとして保存しました");
+    expect(downloads).toBe(1);
+  });
+
+  test("カードは、宛名・差出人・一言が上限の長さでも、どれも空でも、QRコードを読み取れる。合言葉の有無に合わせて注意を出す", async ({
+    page,
+  }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    const opening = section(page, "はじまり");
+    await opening.getByLabel("宛名").fill("あ".repeat(40));
+    await opening.getByLabel("差出人").fill("い".repeat(40));
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const url = (await page.getByTestId("share-url").innerText()).trim();
+
+    // 合言葉がないうちは、カードだけで開けることを知らせる
+    await expect(publishing.getByText("合言葉がないので、このカードを手にした人は誰でも開けます。")).toBeVisible();
+
+    await publishing.getByLabel("カードに添える一言").fill("う".repeat(30));
+    await make.click();
+    expect((await readQr(card)).text).toBe(url);
+
+    // 宛名だけ・差出人だけを変えても、前のカードは出したままにしない
+    await opening.getByLabel("宛名").fill("");
+    await expect(card).toHaveCount(0);
+    await make.click();
+    await expect(card).toBeVisible();
+    await opening.getByLabel("差出人").fill("");
+    await expect(card).toHaveCount(0);
+
+    await publishing.getByLabel("カードに添える一言").fill("");
+    await waitSaved(page);
+    await make.click();
+    expect(await readQr(card)).toEqual({ width: 1051, height: 1500, text: url });
+
+    // 合言葉があるときは、カードには載らないので別に伝えるよう案内する
+    await setPassphrase(page, "テストの合言葉");
+    await expect(publishing.getByText("合言葉はカードに載りません。カードとは別に伝えてください。")).toBeVisible();
+    await expect(publishing.getByText("合言葉がないので、このカードを手にした人は誰でも開けます。")).toHaveCount(0);
+  });
+
+  test("ほかの端末でURLを作り直したあとにカードを作ると、新しいURLのカードになる。非公開に戻されていたら、作らない", async ({
+    page,
+    browser,
+    appUrl,
+  }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    await waitSaved(page);
+    await publish(page);
+    const publishing = section(page, "公開");
+    const make = publishing.getByRole("button", { name: "カードを作る" });
+    const card = publishing.getByRole("img", { name: "相手に渡すカード" });
+    const shareUrl = async (target: typeof page) => (await target.getByTestId("share-url").innerText()).trim();
+    const old = await shareUrl(page);
+    await make.click();
+    expect((await readQr(card)).text).toBe(old);
+
+    // 別の端末で、URLを作り直す
+    const device = await newDevice(browser, appUrl);
+    const other = await device.newPage();
+    await logIn(other);
+    const otherPublishing = section(other, "公開");
+    await otherPublishing.getByRole("button", { name: "URLを作り直す" }).click();
+    await otherPublishing.getByRole("button", { name: "作り直す", exact: true }).click();
+    await expect(other.getByTestId("share-url")).not.toHaveText(old);
+    const renewed = await shareUrl(other);
+
+    // 元の端末（画面は古いURLのまま）でカードを作ると、新しいURLに合わせ直してから作る
+    await expect(page.getByTestId("share-url")).toHaveText(old);
+    await make.click();
+    await expect(page.getByTestId("share-url")).toHaveText(renewed);
+    await expect(page.getByTestId("publish-message")).toContainText("ほかの端末での変更を反映しました");
+    expect((await readQr(card)).text).toBe(renewed);
+
+    // 別の端末で非公開に戻されていたら、カードは作らず、画面を非公開の表示に合わせる
+    await otherPublishing.getByRole("button", { name: "非公開に戻す" }).click();
+    await otherPublishing.getByRole("button", { name: "非公開にする", exact: true }).click();
+    await expect(other.getByTestId("publish-state")).toHaveText("非公開");
+    await publishing.getByLabel("カードに添える一言").fill("テストの一言");
+    await make.click();
+    await expect(page.getByTestId("publish-state")).toHaveText("非公開");
+    await expect(card).toHaveCount(0);
+    await expect(make).toHaveCount(0);
+    await device.close();
   });
 
   test("読み込めない写真があっても、その写真を飛ばして最後まで進む", async ({ page, appUrl }) => {

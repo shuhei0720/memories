@@ -1,4 +1,5 @@
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import jsQR from "jsqr";
 import { createPng, createWav } from "../support/synthetic-media";
 import { expect } from "./fixtures";
 
@@ -134,4 +135,27 @@ export async function answerQuestion(page: Page, label: string, options: { previ
   const record = page.getByTestId("finale-record");
   await expect(record).toContainText(`「${label}」`, { timeout: 15_000 });
   await expect(record).toHaveAttribute("data-delivery", options.preview ? "none" : "recorded", { timeout: 15_000 });
+}
+
+/** 画像（img 要素）の実寸と、そこに写っているQRコードの中身を返す（読み取れなければ text は null）。 */
+export async function readQr(image: Locator): Promise<{ width: number; height: number; text: string | null }> {
+  const { width, height, pixels } = await image.evaluate(async (element) => {
+    const img = element as HTMLImageElement;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("canvas が使えない");
+    context.drawImage(img, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const encoded = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+      reader.readAsDataURL(new Blob([data]));
+    });
+    return { width: canvas.width, height: canvas.height, pixels: encoded };
+  });
+  const data = new Uint8ClampedArray(Buffer.from(pixels, "base64"));
+  return { width, height, text: jsQR(data, width, height)?.data ?? null };
 }

@@ -11,7 +11,7 @@ import { AnswerSection } from "./answer-section";
 import { BgmSection } from "./bgm-section";
 import { findMissingMedia, getPage } from "./editor-api";
 import { MomentsSection } from "./moments-section";
-import { type Access, PublishSection } from "./publish-section";
+import { type Access, accessOf, PublishSection } from "./publish-section";
 import { FinaleSection, LetterSection, OpeningSection, QuestionSection } from "./text-sections";
 import { type SaveState, useAutosave } from "./use-autosave";
 
@@ -75,12 +75,7 @@ export default function EditorScreen() {
 
 function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) {
   const autosave = useAutosave({ content: page.content, revision: page.revision });
-  const [access, setAccess] = useState<Access>({
-    slug: page.slug,
-    published: page.published,
-    passphraseSet: page.passphraseSet,
-    passphraseHint: page.passphraseHint,
-  });
+  const [access, setAccess] = useState<Access>(() => accessOf(page));
   const [leaving, setLeaving] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [resolving, setResolving] = useState(false);

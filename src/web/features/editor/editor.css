@@ -433,6 +433,23 @@
   height: auto;
 }
 
+/* 相手に渡すカード。机に置いたプリントのように見せる */
+.share-card {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper-raised);
+}
+
+.share-card__image {
+  width: min(100%, 240px);
+  height: auto;
+  box-shadow: var(--print-edge);
+}
+
 /* 回答 */
 .answer {
   display: flex;
