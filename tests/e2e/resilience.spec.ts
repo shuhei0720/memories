@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { createPng } from "../support/synthetic-media";
 import { expect, test } from "./fixtures";
 import {
+  addBgm,
   addPhotos,
   fillStory,
   logIn,
@@ -115,6 +116,36 @@ test.describe("閲覧中に電波が切れたとき", () => {
     await device.setOffline(false);
     await expect(shown).toHaveCount(1, { timeout: 5000 });
     await expect(moments).toHaveAttribute("data-index", String(waitingAt));
+    await device.close();
+  });
+});
+
+test.describe("BGMが届かないとき", () => {
+  test("はじめたときに音楽を取れなくても、通信が戻ったあとの次のタップで流れはじめる", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await addPhotos(page, 3);
+    await addBgm(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    const path = await publish(page);
+
+    // 別の端末（音楽がまだ手元にない）で開く。音楽の取得だけが失敗する
+    const device = await newDevice(browser, appUrl);
+    const viewer = await device.newPage();
+    await viewer.route("**/media/**", (route) =>
+      route.request().resourceType() === "media" ? route.abort("connectionreset") : route.fallback(),
+    );
+    await viewer.goto(path);
+    await startViewing(viewer);
+    const stage = viewer.locator(".stage");
+    const moments = viewer.getByTestId("moments");
+    await expect(moments).toHaveAttribute("data-index", "0");
+    await expect(stage).toHaveAttribute("data-bgm", "stopped");
+
+    // 音楽がなくても写真は進む。通信が戻ったら、次のタップで流し直す
+    await viewer.unroute("**/media/**");
+    await tapForward(viewer, 1);
+    await expect(stage).toHaveAttribute("data-bgm", "playing", { timeout: 15_000 });
     await device.close();
   });
 });

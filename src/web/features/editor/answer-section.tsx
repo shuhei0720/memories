@@ -7,15 +7,17 @@ import { ConfirmButton } from "./field";
 
 type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; answer: AnswerRecord | null };
 
+function hasLeftover(): boolean {
+  const storage = pendingAnswerStorage();
+  return storage !== null && hasPendingAnswer(storage);
+}
+
 /** 回答の確認。記録は最初の一回だけなので、リハーサルの記録が残っていないかをここで確かめる。 */
 export function AnswerSection() {
   const [state, setState] = useState<Loaded>({ kind: "loading" });
   const [reloads, setReloads] = useState(0);
   /** この端末に、送れないまま残っている答えの控えがあるか（この端末で通常のURLを開いて答えたときに残ることがある）。 */
-  const [leftover, setLeftover] = useState(() => {
-    const storage = pendingAnswerStorage();
-    return storage !== null && hasPendingAnswer(storage);
-  });
+  const [leftover, setLeftover] = useState(hasLeftover);
 
   const clearLeftover = () => {
     const storage = pendingAnswerStorage();
@@ -39,6 +41,7 @@ export function AnswerSection() {
   }, [reloads]);
 
   const reload = () => {
+    setLeftover(hasLeftover());
     setState({ kind: "loading" });
     setReloads((count) => count + 1);
   };

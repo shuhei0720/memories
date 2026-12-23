@@ -13,6 +13,14 @@ export type Bgm = {
   toggleMuted: () => void;
 };
 
+/**
+ * 止まっているかどうか。読み込みに失敗したときは paused が false のまま残るので、error も見る
+ * （play() のあとの失敗では、仕様どおり paused は変わらない）。
+ */
+function isStopped(audio: HTMLAudioElement): boolean {
+  return audio.paused || audio.error !== null;
+}
+
 /** 流す。読み込みに失敗していたら取り直してから流す。再生が拒否されても（消音モードなど）、進行は続ける。 */
 function playFrom(audio: HTMLAudioElement): void {
   if (audio.error !== null) audio.load();
@@ -64,20 +72,20 @@ export function useBgm(mediaId: string | null): Bgm {
 
   const resume = useCallback(() => {
     const audio = audioRef.current;
-    if (audio && wantedRef.current && audio.paused && !audio.muted) playFrom(audio);
+    if (audio && wantedRef.current && isStopped(audio) && !audio.muted) playFrom(audio);
   }, []);
 
   const toggleMuted = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
     // 流したいのに止まっているとき（読み込みの失敗・着信などの中断のあと）は、消音にせず流し直す
-    if (wantedRef.current && audio.paused && !audio.muted) {
+    if (wantedRef.current && isStopped(audio) && !audio.muted) {
       playFrom(audio);
       return;
     }
     audio.muted = !audio.muted;
     setMuted(audio.muted);
-    if (!audio.muted && audio.paused && wantedRef.current) playFrom(audio);
+    if (!audio.muted && isStopped(audio) && wantedRef.current) playFrom(audio);
   }, []);
 
   return { available, playing, muted, start, resume, toggleMuted };

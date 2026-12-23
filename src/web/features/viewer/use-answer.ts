@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnswerRecord, ViewContent } from "../../../shared/viewing/viewing-api";
 import {
   clearPendingAnswer,
@@ -68,6 +68,9 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
     if (!preview && view.answer !== null && store) clearPendingAnswer(store);
   }, [preview, view.answer]);
 
+  /** いまの控えが、この画面で選んだものではなく、前に開いたときの残りかどうか。 */
+  const restoredRef = useRef(outbox !== null);
+
   useEffect(() => {
     if (outbox === null) return;
     const controller = new AbortController();
@@ -85,10 +88,16 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
         setDelivery("recorded");
         if (store) clearPendingAnswer(store);
       } else {
-        setDelivery("rejected");
         // 合言葉の入れ直しで通れるようになる場合（locked）だけ、控えを残して次に開いたときに送る
         const keep = result.status === "rejected" && result.code === "locked";
         if (!keep && store) clearPendingAnswer(store);
+        if (restoredRef.current) {
+          // 前に開いたときの残りが送れなかっただけなら、なかったことにして、あらためて答えを選べるようにする
+          setAnswer(null);
+          setDelivery("none");
+        } else {
+          setDelivery("rejected");
+        }
       }
       setOutbox(null);
     });
@@ -101,6 +110,7 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
       const pending: PendingAnswer = { choice, label, answeredAt: new Date().toISOString() };
       setAnswer(pending);
       if (preview) return;
+      restoredRef.current = false;
       const store = pendingAnswerStorage();
       if (store) savePendingAnswer(store, pending);
       setDelivery("sending");

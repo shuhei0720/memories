@@ -128,7 +128,7 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
     setLeaving(true);
     try {
       if (!(await autosave.flush())) {
-        setNotice("まだ保存できていないため、移動できませんでした。通信環境を確認して、もう一度押してください。");
+        setNotice("まだ保存できていないため、移動できませんでした。保存できてから、もう一度押してください。");
         return;
       }
       await prepare();

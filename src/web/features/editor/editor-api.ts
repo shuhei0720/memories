@@ -46,6 +46,8 @@ export function deleteMedia(id: string): Promise<void> {
 const CHECK_CONCURRENCY = 6;
 /** 存在の確認を1件あたり待つ上限。応答が来なければ、確かめられなかったものとして扱う。 */
 const CHECK_TIMEOUT_MS = 5000;
+/** 存在の確認の全体を待つ上限。過ぎたら、残りは確かめられなかったものとして扱う。 */
+const CHECK_TOTAL_TIMEOUT_MS = 12_000;
 
 /**
  * 渡したメディアのうち、保存先にもう無いものを返す（ほかの端末で削除された写真・音楽）。
@@ -54,8 +56,10 @@ const CHECK_TIMEOUT_MS = 5000;
 export async function findMissingMedia(ids: readonly string[]): Promise<string[]> {
   const queue = [...ids];
   const missing = new Set<string>();
+  const deadline = performance.now() + CHECK_TOTAL_TIMEOUT_MS;
   const check = async () => {
     for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      if (performance.now() > deadline) return;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
       try {
