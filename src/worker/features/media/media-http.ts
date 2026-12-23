@@ -1,4 +1,10 @@
-import { checkUpload, MEDIA_KINDS, MEDIA_RULES, type MediaKind } from "../../../shared/media/media-rules";
+import {
+  checkUpload,
+  IMAGE_MAX_DIMENSION,
+  MEDIA_KINDS,
+  MEDIA_RULES,
+  type MediaKind,
+} from "../../../shared/media/media-rules";
 import { AppError, invalidInput } from "../../lib/http/app-error";
 import type { MediaObjectSummary, MediaResponseHead, RangeSpec, ReturnedRange, UploadParams } from "./media.types";
 
@@ -14,16 +20,17 @@ type UploadInput = {
   contentType: string | undefined;
 };
 
-const MAX_DIMENSION = 20000;
-
 const isMediaKind = (value: string | undefined): value is MediaKind =>
   MEDIA_KINDS.some((kind) => kind === value);
 
-/** 画像の幅・高さ（1〜20000 の整数）。形式違反は null。 */
+/** 上限の桁数。これより長い数字列は、数値にする前に退ける。 */
+const MAX_DIMENSION_DIGITS = String(IMAGE_MAX_DIMENSION).length;
+
+/** 画像の幅・高さ（1 以上、shared の上限以下の整数）。形式違反は null。 */
 function parseDimension(value: string | undefined): number | null {
-  if (value === undefined || !/^[1-9][0-9]{0,4}$/.test(value)) return null;
+  if (value === undefined || !/^[1-9][0-9]*$/.test(value) || value.length > MAX_DIMENSION_DIGITS) return null;
   const dimension = Number(value);
-  return dimension <= MAX_DIMENSION ? dimension : null;
+  return dimension <= IMAGE_MAX_DIMENSION ? dimension : null;
 }
 
 /** アップロードの入力を検証する。受け入れの可否（種別・容量）は shared の checkUpload に従う。 */

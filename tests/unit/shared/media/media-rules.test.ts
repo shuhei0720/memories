@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkUpload, MEDIA_RULES } from "../../../../src/shared/media/media-rules";
+import { checkUpload, IMAGE_MAX_DIMENSION, MEDIA_RULES } from "../../../../src/shared/media/media-rules";
 
 describe("メディアの受け入れ判定", () => {
   it("画像は上限ちょうどまで可、1バイト超えると不可", () => {
@@ -49,5 +49,24 @@ describe("メディアの受け入れ判定", () => {
 
   it("Content-Type が空なら不可", () => {
     expect(checkUpload({ kind: "image", contentType: "", size: 10 })).toEqual({ ok: false, reason: "unsupported_media_type" });
+  });
+});
+
+// 上限の値そのものを固定する（定数を書き換えたら、ここが落ちて気づけるようにする）
+describe("メディアの上限値", () => {
+  it("画像は 8MB（8,388,608 バイト）まで", () => {
+    expect(MEDIA_RULES.image.maxBytes).toBe(8_388_608);
+    expect(checkUpload({ kind: "image", contentType: "image/jpeg", size: 8_388_608 }).ok).toBe(true);
+    expect(checkUpload({ kind: "image", contentType: "image/jpeg", size: 8_388_609 })).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("音源は 25MB（26,214,400 バイト）まで", () => {
+    expect(MEDIA_RULES.audio.maxBytes).toBe(26_214_400);
+    expect(checkUpload({ kind: "audio", contentType: "audio/mpeg", size: 26_214_400 }).ok).toBe(true);
+    expect(checkUpload({ kind: "audio", contentType: "audio/mpeg", size: 26_214_401 })).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("画像の幅・高さは 20000 まで", () => {
+    expect(IMAGE_MAX_DIMENSION).toBe(20000);
   });
 });

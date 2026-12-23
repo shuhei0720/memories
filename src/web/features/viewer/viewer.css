@@ -655,6 +655,18 @@ html.night body {
   color: var(--ivory-dim);
 }
 
+/* 回答をまだ記録できていないときの、控えめな知らせ */
+.finale__note {
+  margin: 1.4rem auto 0;
+  max-width: 20em;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  line-height: 1.8;
+  letter-spacing: 0.04em;
+  color: var(--mist);
+  animation: rise-in 1.2s var(--ease-out) 3.4s both;
+}
+
 /* 現れる前の要素は visibility で隠す（見えていないボタンを、待ち時間の間に誤って押せないように） */
 @keyframes rise-in {
   from {

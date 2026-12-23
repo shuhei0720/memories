@@ -10,6 +10,8 @@ import { prepareImage } from "./prepare-image";
 type Props = {
   content: PageContent;
   update: (change: (content: PageContent) => PageContent) => void;
+  /** 写真を送りはじめるとき true、送り終えたとき false で呼ぶ。 */
+  onUploading: (active: boolean) => void;
 };
 
 type Progress = { done: number; total: number };
@@ -24,7 +26,7 @@ function moveItem<T>(items: T[], from: number, to: number): T[] {
 }
 
 /** 写真（ムービー）。選んだ写真は1枚ずつ縮小してから送り、届いた順に並びへ足す。 */
-export function MomentsSection({ content, update }: Props) {
+export function MomentsSection({ content, update, onUploading }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export function MomentsSection({ content, update }: Props) {
     let failed = 0;
     setMessage(null);
     setProgress({ done: 0, total: files.length });
+    onUploading(true);
 
     // メモリを使いすぎないよう、1枚ずつ順に処理する
     for (const [position, file] of files.entries()) {
@@ -67,6 +70,7 @@ export function MomentsSection({ content, update }: Props) {
     }
 
     setProgress(null);
+    onUploading(false);
     const notes: string[] = [];
     if (failed > 0) notes.push(`${failed}枚は追加できませんでした（読み込めない形式か、通信の失敗です）。`);
     if (chosen.length > files.length) notes.push(`写真は${PAGE_LIMITS.moments}枚までです。入りきらない分は追加していません。`);

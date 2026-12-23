@@ -11,9 +11,24 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([head, body, tail]);
 }
 
+/** 文字列1つ（ImageDescription）だけを持つ、最小の Exif（TIFF）データを作る。 */
+function exifWithDescription(text: string): Buffer {
+  const value = Buffer.from(`${text}\0`, "latin1");
+  const head = Buffer.alloc(8 + 2 + 12 + 4);
+  head.write("MM\0*", 0, "latin1"); // ビッグエンディアンの TIFF
+  head.writeUInt32BE(8, 4); // 最初の IFD の位置
+  head.writeUInt16BE(1, 8); // 項目は1つ
+  head.writeUInt16BE(0x010e, 10); // ImageDescription
+  head.writeUInt16BE(2, 12); // ASCII
+  head.writeUInt32BE(value.length, 14);
+  head.writeUInt32BE(head.length, 18); // 値の位置（IFD の直後）
+  head.writeUInt32BE(0, 22); // 次の IFD なし
+  return Buffer.concat([head, value]);
+}
+
 /**
- * 単色のPNG画像を作る。text を渡すと、画像の付帯情報（tEXt チャンク）としてその文字列を埋め込む
- * （撮影場所などの付帯情報が保存物に残らないことを確かめるための目印）。
+ * 単色のPNG画像を作る。text を渡すと、画像の付帯情報としてその文字列を埋め込む
+ * （Exif の eXIf チャンクと、tEXt チャンクの両方。撮影場所などの付帯情報が保存物に残らないことを確かめるための目印）。
  */
 export function createPng(width: number, height: number, rgb: [number, number, number], text?: string): Buffer {
   const header = Buffer.alloc(13);
@@ -27,7 +42,7 @@ export function createPng(width: number, height: number, rgb: [number, number, n
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
-    ...(text ? [chunk("tEXt", Buffer.from(`Comment\0${text}`, "latin1"))] : []),
+    ...(text ? [chunk("eXIf", exifWithDescription(text)), chunk("tEXt", Buffer.from(`Comment\0${text}`, "latin1"))] : []),
     chunk("IDAT", deflateSync(pixels)),
     chunk("IEND", Buffer.alloc(0)),
   ]);

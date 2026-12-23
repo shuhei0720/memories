@@ -125,8 +125,13 @@ export async function tapForward(page: Page, count: number): Promise<void> {
   }
 }
 
-/** 問いかけに答えて、結びが出るまで待つ。 */
-export async function answerQuestion(page: Page, label: string): Promise<void> {
+/**
+ * 問いかけに答えて、結びが出るまで待つ。
+ * 通常の閲覧では、サーバーに記録されるまで待つ（結びの表示は送信より先に出るため）。プレビューでは何も送られない。
+ */
+export async function answerQuestion(page: Page, label: string, options: { preview?: boolean } = {}): Promise<void> {
   await page.getByRole("button", { name: label, exact: true }).click({ timeout: 20_000 });
-  await expect(page.getByTestId("finale-record")).toContainText(`「${label}」`, { timeout: 15_000 });
+  const record = page.getByTestId("finale-record");
+  await expect(record).toContainText(`「${label}」`, { timeout: 15_000 });
+  await expect(record).toHaveAttribute("data-delivery", options.preview ? "none" : "recorded", { timeout: 15_000 });
 }

@@ -85,3 +85,34 @@ img {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 想定外の失敗のときに出す、読み込み直しの案内（どの画面のスタイルにも依存しない） */
+.fallback {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  background: var(--night-900);
+  color: var(--ivory);
+  text-align: center;
+  line-height: 1.9;
+}
+
+.fallback__text {
+  margin: 0;
+  max-width: 22em;
+  font-size: 0.95rem;
+}
+
+.fallback__button {
+  min-height: 48px;
+  padding: 0 2rem;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--gold);
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+}

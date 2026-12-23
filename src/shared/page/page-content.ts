@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMAGE_MAX_DIMENSION } from "../media/media-rules";
 
 /** ページ内容の文字数・件数の上限（worker の検証と web のフォームの共通の情報源）。 */
 export const PAGE_LIMITS = {
@@ -26,7 +27,7 @@ export const ID_PATTERN = /^[a-z0-9]{16,40}$/;
 
 const idSchema = z.string().regex(ID_PATTERN);
 
-const dimensionSchema = z.number().int().min(1).max(20000);
+const dimensionSchema = z.number().int().min(1).max(IMAGE_MAX_DIMENSION);
 
 const momentSchema = z.object({
   id: idSchema,

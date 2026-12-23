@@ -13,6 +13,12 @@ export const MEDIA_RULES: Record<MediaKind, { maxBytes: number; contentTypes: re
   },
 };
 
+/**
+ * 画像の幅・高さの上限（px）。アップロードの受け入れ（worker）と、ページ内容の写真の寸法の検証が同じ値を使う。
+ * ブラウザ側は送る前にこれよりずっと小さく縮める（fit-within.ts の IMAGE_MAX_EDGE）。
+ */
+export const IMAGE_MAX_DIMENSION = 20000;
+
 export type UploadCheck =
   | { ok: true; contentType: string }
   | { ok: false; reason: "unsupported_media_type" | "too_large" | "empty" };

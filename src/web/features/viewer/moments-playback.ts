@@ -38,3 +38,47 @@ export function tick(
   if (elapsedMs < durationMs) return { ...playback, elapsedMs };
   return forward({ ...playback, elapsedMs }, count, isUnavailable);
 }
+
+/** 写真1枚の読み込みの状態。failed は、待っても届かずに飛ばしたことを表す。 */
+export type LoadState = "loading" | "ready" | "failed";
+
+/** 写真ムービー全体の状態。loads に無い番号は、まだ読み込み中。 */
+export type MomentsState = { playback: Playback; loads: Record<number, LoadState>; count: number };
+
+export type MomentsAction =
+  | { type: "tick"; ms: number; durationMs: number }
+  | { type: "forward" }
+  | { type: "backward" }
+  | { type: "loaded"; index: number }
+  /** 待つ上限を過ぎても読み込めなかった。 */
+  | { type: "timedOut"; index: number };
+
+export function initialMomentsState(count: number): MomentsState {
+  return { playback: INITIAL_PLAYBACK, loads: {}, count };
+}
+
+export function reduceMoments(state: MomentsState, action: MomentsAction): MomentsState {
+  const isUnavailable = (index: number) => state.loads[index] === "failed";
+  switch (action.type) {
+    case "tick":
+      return { ...state, playback: tick(state.playback, action.ms, action.durationMs, state.count, isUnavailable) };
+    case "forward":
+      return { ...state, playback: forward(state.playback, state.count, isUnavailable) };
+    case "backward":
+      return { ...state, playback: backward(state.playback, isUnavailable) };
+    case "loaded":
+      // 飛ばした写真でも、あとから届けば表示できる（戻って見られる）
+      if (state.loads[action.index] === "ready") return state;
+      return { ...state, loads: { ...state.loads, [action.index]: "ready" } };
+    case "timedOut": {
+      if (state.loads[action.index] !== undefined) return state;
+      const loads: Record<number, LoadState> = { ...state.loads, [action.index]: "failed" };
+      // 表示中の写真が読み込めなければ、止まらずに次へ進む（NFR-004）
+      const playback =
+        action.index === state.playback.index
+          ? forward(state.playback, state.count, (index) => loads[index] === "failed")
+          : state.playback;
+      return { ...state, loads, playback };
+    }
+  }
+}

@@ -1,20 +1,25 @@
 import { useMemo, useState } from "react";
+import { mediaUrl } from "../../../shared/media/media-api";
 import { buildScenes, type Scene } from "../../../shared/page/scenes";
-import type { AnswerRecord, ViewContent } from "../../../shared/viewing/viewing-api";
+import type { ViewContent } from "../../../shared/viewing/viewing-api";
 import { FinaleScene } from "./finale-scene";
 import { LetterScene } from "./letter-scene";
 import { MomentsScene } from "./moments-scene";
 import { OpeningScene } from "./opening-scene";
 import { QuestionScene } from "./question-scene";
 import { nextStep, type Step } from "./stage-flow";
-import { submitAnswer } from "./submit-answer";
+import { useAnswer } from "./use-answer";
 import { useBgm } from "./use-bgm";
+import { usePrefetchImages } from "./use-prefetch-images";
 
 type Props = { view: ViewContent; preview: boolean };
 
 type OpeningData = Extract<Scene, { kind: "opening" }>;
 type FinaleData = Extract<Scene, { kind: "finale" }>;
 type MiddleScene = Exclude<Scene, OpeningData | FinaleData>;
+
+/** はじまりの画面を見ている間に、先に取り寄せておく写真の枚数。 */
+const OPENING_PREFETCH = 3;
 
 function stepKey(step: Step): string {
   return step.at === "scene" ? `scene-${step.index}` : step.at;
@@ -32,9 +37,16 @@ export function Stage({ view, preview }: Props) {
   );
 
   const [step, setStep] = useState<Step>({ at: "opening" });
-  const [answer, setAnswer] = useState<AnswerRecord | null>(view.answer);
+  const { answer, delivery, choose } = useAnswer(view, preview);
   const [celebrating, setCelebrating] = useState(false);
   const bgm = useBgm(content.bgmMediaId);
+
+  // はじまりの画面の間に最初の数枚を取り寄せ、写真の出だしで待たせない
+  const firstPhotos = useMemo(
+    () => content.moments.slice(0, OPENING_PREFETCH).map((moment) => mediaUrl(moment.mediaId)),
+    [content.moments],
+  );
+  usePrefetchImages(step.at === "opening" ? firstPhotos : []);
 
   const following = nextStep(step, middle.length, finale !== null);
   const advance = following ? () => setStep(following) : null;
@@ -46,14 +58,9 @@ export function Stage({ view, preview }: Props) {
 
   const answerWith = (choice: number, label: string) => {
     // 通信を待たずに先へ進む。記録は裏で送り、サーバーが返した記録（最初の一回）を表示に使う
-    setAnswer((recorded) => recorded ?? { choice, label, answeredAt: new Date().toISOString() });
+    choose(choice, label);
     setCelebrating(true);
     setStep({ at: "finale" });
-    if (!preview) {
-      void submitAnswer(choice).then((record) => {
-        if (record) setAnswer(record);
-      });
-    }
   };
 
   if (scenes.length === 0) {
@@ -87,6 +94,7 @@ export function Stage({ view, preview }: Props) {
             title={finale?.title ?? ""}
             message={finale?.message ?? ""}
             answer={answer}
+            delivery={delivery}
             celebrating={celebrating}
           />
         )}

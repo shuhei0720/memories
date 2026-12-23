@@ -12,8 +12,9 @@ function messageFor(cause: unknown): string {
     return remaining === undefined ? "合言葉がちがうようです。" : `合言葉がちがうようです（あと${remaining}回）。`;
   }
   if (cause instanceof ApiError && cause.code === "too_many_attempts") {
-    const minutes = Math.max(1, Math.ceil((cause.detail.retryAfterSec ?? 60) / 60));
-    return `少し時間をおいて、もう一度ためしてください（約${minutes}分後）。`;
+    const seconds = cause.detail.retryAfterSec ?? 60;
+    const wait = seconds < 60 ? `${Math.max(1, Math.ceil(seconds))}秒後` : `約${Math.ceil(seconds / 60)}分後`;
+    return `少し時間をおいて、もう一度ためしてください（${wait}）。`;
   }
   if (cause instanceof ApiError && cause.status === 404) return "このページは見つかりませんでした。";
   return "うまく確認できませんでした。通信環境を確認して、もう一度お試しください。";

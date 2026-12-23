@@ -1,14 +1,15 @@
 import "./editor.css";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Redirect } from "wouter";
+import { referencedMediaIds, withoutMedia } from "../../../shared/page/media-refs";
 import type { EditorPage } from "../../../shared/page/page-api";
 import { ApiError } from "../../lib/api/http";
 import { BootIndicator } from "../../lib/boot-indicator";
 import { logoutOwner } from "../auth/auth-api";
 import { AnswerSection } from "./answer-section";
 import { BgmSection } from "./bgm-section";
-import { getPage } from "./editor-api";
+import { findMissingMedia, getPage } from "./editor-api";
 import { MomentsSection } from "./moments-section";
 import { type Access, PublishSection } from "./publish-section";
 import { FinaleSection, LetterSection, OpeningSection, QuestionSection } from "./text-sections";
@@ -81,7 +82,36 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
     passphraseHint: page.passphraseHint,
   });
   const [leaving, setLeaving] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const [resolving, setResolving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const { content, state, update } = autosave;
+  const uploading = uploads > 0;
+
+  const trackUpload = useCallback((active: boolean) => setUploads((count) => count + (active ? 1 : -1)), []);
+
+  // 写真や音楽を送っている途中で画面を離れると、残りが送られない。離れる前に確かめる
+  useEffect(() => {
+    if (!uploading) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [uploading]);
+
+  // 上書きの前に、ほかの端末で削除された写真・音楽を外す（無いメディアを指したままの内容を保存しない）
+  const overwrite = async () => {
+    setResolving(true);
+    try {
+      const missing = await findMissingMedia(referencedMediaIds(content));
+      if (missing.length > 0) {
+        update((current) => withoutMedia(current, missing));
+        setNotice(`ほかの端末で削除された写真・音楽（${missing.length}件）は、このページから外しました。`);
+      }
+      autosave.overwrite();
+    } finally {
+      setResolving(false);
+    }
+  };
 
   // 保存を済ませてから移動する（プレビューが古い内容にならないように）
   const leaveTo = async (prepare: () => Promise<unknown>, destination: string) => {
@@ -108,8 +138,13 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
           <p className="editor__save" data-state={state} data-testid="save-state" role="status">
             {SAVE_LABELS[state]}
           </p>
+          {uploading && (
+            <p className="editor__save" data-testid="upload-state" role="status">
+              写真や音楽を送っています…（終わるまでプレビューはできません）
+            </p>
+          )}
         </div>
-        <button type="button" className="button button--primary" disabled={leaving} onClick={openPreview}>
+        <button type="button" className="button button--primary" disabled={leaving || uploading} onClick={openPreview}>
           プレビュー
         </button>
       </header>
@@ -122,11 +157,19 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
               <button type="button" className="button button--primary" onClick={onReload}>
                 最新を読み込む
               </button>
-              <button type="button" className="button button--quiet" onClick={autosave.overwrite}>
+              <button type="button" className="button button--quiet" disabled={resolving} onClick={() => void overwrite()}>
                 この端末の内容で上書きする
               </button>
             </div>
             <p className="note">「最新を読み込む」を選ぶと、この端末でまだ保存されていない変更は消えます。</p>
+          </div>
+        )}
+        {notice && (
+          <div className="banner" role="status" data-testid="editor-notice">
+            <p>{notice}</p>
+            <button type="button" className="button button--quiet" onClick={() => setNotice(null)}>
+              閉じる
+            </button>
           </div>
         )}
         {state === "signedOut" && (
@@ -144,8 +187,8 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
         )}
 
         <OpeningSection content={content} update={update} />
-        <MomentsSection content={content} update={update} />
-        <BgmSection content={content} update={update} />
+        <MomentsSection content={content} update={update} onUploading={trackUpload} />
+        <BgmSection content={content} update={update} onUploading={trackUpload} />
         <LetterSection content={content} update={update} />
         <QuestionSection content={content} update={update} />
         <FinaleSection content={content} update={update} />
@@ -153,7 +196,7 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
         <AnswerSection />
 
         <footer className="editor__footer">
-          <button type="button" className="button button--quiet" disabled={leaving} onClick={logout}>
+          <button type="button" className="button button--quiet" disabled={leaving || uploading} onClick={logout}>
             ログアウト
           </button>
         </footer>

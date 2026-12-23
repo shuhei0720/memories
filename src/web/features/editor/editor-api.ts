@@ -1,4 +1,4 @@
-import type { UploadedMedia } from "../../../shared/media/media-api";
+import { mediaUrl, type UploadedMedia } from "../../../shared/media/media-api";
 import type { MediaKind } from "../../../shared/media/media-rules";
 import type {
   AccessRequest,
@@ -40,6 +40,36 @@ export function uploadMedia(kind: MediaKind, blob: Blob, width: number, height: 
 
 export function deleteMedia(id: string): Promise<void> {
   return api<void>(`/api/media/${id}`, { method: "DELETE" });
+}
+
+/** 存在の確認を同時に送る本数。 */
+const CHECK_CONCURRENCY = 6;
+
+/**
+ * 渡したメディアのうち、保存先にもう無いものを返す（ほかの端末で削除された写真・音楽）。
+ * 確かめられなかったものは「ある」とみなす（通信の失敗で、あるものを外してしまわないため）。
+ */
+export async function findMissingMedia(ids: readonly string[]): Promise<string[]> {
+  const queue = [...ids];
+  const missing = new Set<string>();
+  const check = async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      try {
+        // 先頭の1バイトだけ求める。ブラウザに残っている写しではなく、保存先に確かめる
+        const response = await fetch(mediaUrl(id), {
+          headers: { Range: "bytes=0-0" },
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        await response.body?.cancel();
+        if (response.status === 404) missing.add(id);
+      } catch {
+        // 確かめられなかったものは、あるものとして扱う
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CHECK_CONCURRENCY }, check));
+  return ids.filter((id) => missing.has(id));
 }
 
 export function getAnswer(): Promise<AnswerStatus> {

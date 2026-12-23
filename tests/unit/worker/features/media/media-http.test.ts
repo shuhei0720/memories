@@ -87,7 +87,7 @@ describe("アップロードの入力の検証", () => {
 
   it("画像の寸法は 1〜20000 の整数だけ受け付ける", () => {
     expect(parseUploadParams({ ...IMAGE, width: "1", height: "20000" })).toMatchObject({ width: 1, height: 20000 });
-    for (const bad of [undefined, "", "0", "-1", "abc", "1.5", "20001", "1e3", " 10", "0x10"]) {
+    for (const bad of [undefined, "", "0", "-1", "abc", "1.5", "20001", "99999", "100000", "1e3", " 10", "0x10", "010"]) {
       expect(rejection(() => parseUploadParams({ ...IMAGE, width: bad }))).toEqual({ status: 400, code: "invalid_input" });
       expect(rejection(() => parseUploadParams({ ...IMAGE, height: bad }))).toEqual({ status: 400, code: "invalid_input" });
     }

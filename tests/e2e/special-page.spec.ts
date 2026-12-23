@@ -41,6 +41,7 @@ test.describe("特設ページを作って見せる", () => {
 
     await unlock(viewer, "ちがう合言葉");
     await expect(viewer.getByRole("alert")).toContainText("合言葉がちがうようです");
+    await expect(viewer.getByText("テスト宛名")).toHaveCount(0);
 
     // 空白や全角・半角のちがいは区別しない
     await unlock(viewer, " テスト の 合言葉 ");
@@ -125,20 +126,27 @@ test.describe("特設ページを作って見せる", () => {
 });
 
 test.describe("プレビューと回答の記録", () => {
-  test("プレビューは非公開でも見られ、公開中に答えても回答は記録されない", async ({ page }) => {
+  test("プレビューは非公開でも最後まで見られ、非公開でも公開中でも、答えても回答は記録されない", async ({ page }) => {
     await setUpOwner(page);
     await fillStory(page, { letter: false });
     await waitSaved(page);
 
+    // 非公開のまま、最後まで見て答える
     await page.getByRole("button", { name: "プレビュー" }).click();
     await expect(page.getByText("プレビュー（回答は記録されません）")).toBeVisible();
     await expect(page.getByRole("heading", { name: /テスト宛名/ })).toBeVisible();
+    await startViewing(page);
+    await answerQuestion(page, "はい", { preview: true });
+    await expect(page.getByRole("heading", { name: "テストの結び" })).toBeVisible();
 
     await page.getByRole("link", { name: "編集にもどる" }).click();
+    await expect(page.getByTestId("answer-state")).toHaveText("まだ回答はありません");
+
+    // 公開中でも、プレビューで答えたものは記録されない
     await publish(page);
     await page.getByRole("button", { name: "プレビュー" }).click();
     await startViewing(page);
-    await answerQuestion(page, "はい");
+    await answerQuestion(page, "はい", { preview: true });
 
     await page.getByRole("link", { name: "編集にもどる" }).click();
     await expect(page.getByTestId("answer-state")).toHaveText("まだ回答はありません");
@@ -198,12 +206,13 @@ test.describe("写真の扱い", () => {
 
   test("大きな写真は長辺2048pxのJPEGに作り直され、元の付帯情報は保存物に残らない", async ({ page }) => {
     const marker = "SYNTHETIC-LOCATION-MARKER";
+    const original = createPng(3000, 1500, [180, 140, 100], marker);
+    // 送る前の画像には、付帯情報（Exif）と目印が入っている
+    expect(original.includes(Buffer.from("eXIf", "latin1"))).toBe(true);
+    expect(original.includes(Buffer.from(marker, "latin1"))).toBe(true);
+
     await setUpOwner(page);
-    await page.getByTestId("photo-input").setInputFiles({
-      name: "large.png",
-      mimeType: "image/png",
-      buffer: createPng(3000, 1500, [180, 140, 100], marker),
-    });
+    await page.getByTestId("photo-input").setInputFiles({ name: "large.png", mimeType: "image/png", buffer: original });
     const item = page.getByTestId("moment-item");
     await expect(item).toHaveCount(1, { timeout: 30_000 });
 
@@ -214,5 +223,6 @@ test.describe("写真の扱い", () => {
     expect(readJpegSize(bytes)).toEqual({ width: 2048, height: 1024 });
     expect(bytes.includes(Buffer.from(marker, "latin1"))).toBe(false);
     expect(bytes.includes(Buffer.from("Exif", "latin1"))).toBe(false);
+    expect(bytes.includes(Buffer.from("eXIf", "latin1"))).toBe(false);
   });
 });

@@ -58,6 +58,5 @@ viewingRoutes.get("/api/answer", requireOwner, async (c) => {
 // 編集者: 回答の記録を消す
 viewingRoutes.delete("/api/answer", requireOwner, async (c) => {
   await resetAnswer(c.env.BUCKET);
-  log.info("viewing.answer.reset", { requestId: c.get("requestId") });
   return c.body(null, 204);
 });

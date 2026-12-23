@@ -30,6 +30,10 @@ export type Autosave = {
 /**
  * 編集内容の自動保存。保存は同時に1本だけ送り、送信中の変更は次の1回にまとめる。
  * 保存に成功したら、どこからも使われなくなったメディアを削除する。
+ *
+ * 応答が届かなかった保存は、サーバーに届いたかどうか分からない。次はまず同じ内容を同じ版番号で送り直す
+ * （届いていれば「保存済み」、届いていなければ「保存」になる）。こうしないと、届いていた場合に、
+ * 続きの変更が自分自身の保存と衝突したように見えてしまう。
  */
 export function useAutosave(initial: { content: PageContent; revision: number }): Autosave {
   const [content, setContent] = useState(initial.content);
@@ -40,6 +44,8 @@ export function useAutosave(initial: { content: PageContent; revision: number })
   const conflictRevisionRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
   const stoppedRef = useRef(false);
+  /** 送ったが、保存されたかどうか分からない内容。 */
+  const unconfirmedRef = useRef<PageContent | null>(null);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** この画面で見たことのあるメディアID。参照が外れたら保存後に削除する候補になる。 */
@@ -59,14 +65,16 @@ export function useAutosave(initial: { content: PageContent; revision: number })
     }
     if (!dirtyRef.current || stoppedRef.current) return;
 
-    const snapshot = contentRef.current;
-    dirtyRef.current = false;
+    const snapshot = unconfirmedRef.current ?? contentRef.current;
+    // 分からなかった内容を送り直す間に入った変更は、このあとの1回で送る
+    dirtyRef.current = contentRef.current !== snapshot;
     setState("saving");
 
     const attempt = (async () => {
       try {
         const saved = await saveContent(revisionRef.current, snapshot);
         revisionRef.current = saved.revision;
+        unconfirmedRef.current = null;
         // 保存済みの内容からも、編集中の内容からも使われていないメディアだけを消す
         const unused = unreferencedMediaIds(knownMediaRef.current, [snapshot, contentRef.current]);
         for (const id of unused) {
@@ -86,8 +94,10 @@ export function useAutosave(initial: { content: PageContent; revision: number })
           setState("signedOut");
         } else if (cause instanceof ApiError && cause.status === 400) {
           // 次に内容を書き換えたときに、もう一度送る
+          unconfirmedRef.current = null;
           setState("rejected");
         } else {
+          unconfirmedRef.current = snapshot;
           setState("retrying");
           schedule(RETRY_MS);
         }
@@ -127,6 +137,7 @@ export function useAutosave(initial: { content: PageContent; revision: number })
     if (conflictRevisionRef.current === null) return;
     revisionRef.current = conflictRevisionRef.current;
     conflictRevisionRef.current = null;
+    unconfirmedRef.current = null;
     stoppedRef.current = false;
     dirtyRef.current = true;
     void run();

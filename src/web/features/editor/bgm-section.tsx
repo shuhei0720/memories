@@ -9,12 +9,14 @@ import { ConfirmButton } from "./field";
 type Props = {
   content: PageContent;
   update: (change: (content: PageContent) => PageContent) => void;
+  /** 音楽を送りはじめるとき true、送り終えたとき false で呼ぶ。 */
+  onUploading: (active: boolean) => void;
 };
 
 const MAX_MB = Math.floor(MEDIA_RULES.audio.maxBytes / (1024 * 1024));
 
 /** BGM。1曲だけ設定でき、最初のタップから最後まで繰り返し流れる。 */
-export function BgmSection({ content, update }: Props) {
+export function BgmSection({ content, update, onUploading }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function BgmSection({ content, update }: Props) {
 
     setBusy(true);
     setMessage(null);
+    onUploading(true);
     try {
       const media = await uploadMedia("audio", file.slice(0, file.size, check.contentType), 0, 0);
       // 前の曲は、この変更の保存が済んだあとで自動的に削除される
@@ -45,6 +48,7 @@ export function BgmSection({ content, update }: Props) {
       setMessage("アップロードに失敗しました。通信環境を確認して、もう一度お試しください。");
     } finally {
       setBusy(false);
+      onUploading(false);
     }
   };
 

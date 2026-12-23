@@ -1,0 +1,224 @@
+import type { Page } from "@playwright/test";
+import { createPng } from "../support/synthetic-media";
+import { expect, test } from "./fixtures";
+import {
+  addPhotos,
+  fillStory,
+  logIn,
+  newDevice,
+  publish,
+  section,
+  setUpOwner,
+  startViewing,
+  tapForward,
+  waitSaved,
+} from "./helpers";
+
+/**
+ * 通信が切れる・応答が届かない・ファイルが届かない、といった当日に起こりうる壊れ方（NFR-004）。
+ * 通信の失敗は、ブラウザの圏外の再現と、通信の切断で起こす（APIの応答の中身は作らない）。
+ */
+
+test.describe("閲覧中に電波が切れたとき", () => {
+  test("圏外で答えても結びまで進み、電波が戻ると回答が記録される", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    const path = await publish(page);
+
+    const device = await newDevice(browser, appUrl);
+    const viewer = await device.newPage();
+    await viewer.goto(path);
+    await startViewing(viewer);
+    await expect(viewer.getByRole("heading", { name: "テストの問いかけ？" })).toBeVisible();
+
+    await device.setOffline(true);
+    await viewer.getByRole("button", { name: "はい", exact: true }).click({ timeout: 20_000 });
+    await expect(viewer.getByRole("heading", { name: "テストの結び" })).toBeVisible();
+    const record = viewer.getByTestId("finale-record");
+    await expect(record).toContainText("「はい」", { timeout: 15_000 });
+    await expect(record).toHaveAttribute("data-delivery", "waiting");
+    await expect(viewer.getByText("電波がつながりしだい、この答えを記録します")).toBeVisible({ timeout: 10_000 });
+
+    await device.setOffline(false);
+    await expect(record).toHaveAttribute("data-delivery", "recorded", { timeout: 25_000 });
+    await expect(viewer.getByText("電波がつながりしだい、この答えを記録します")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByTestId("answer-state")).toContainText("「はい」");
+    await device.close();
+  });
+
+  test("圏外で答えたあとページを離れても、次に開いたときに回答が記録される", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    const path = await publish(page);
+
+    const device = await newDevice(browser, appUrl);
+    const viewer = await device.newPage();
+    await viewer.goto(path);
+    await startViewing(viewer);
+    await device.setOffline(true);
+    await viewer.getByRole("button", { name: "いいえ", exact: true }).click({ timeout: 20_000 });
+    await expect(viewer.getByTestId("finale-record")).toHaveAttribute("data-delivery", "waiting", { timeout: 15_000 });
+
+    // 圏外のまま、ページを離れる（タブを閉じると圏外の再現まで外れてしまうので、同じタブで別の場所へ移る）
+    await viewer.goto("about:blank");
+    const before = await (await page.request.get("/api/answer")).json();
+    expect(before.answer).toBeNull();
+
+    // 電波が戻ってから開き直すと、何も操作しなくても控えから送られる
+    await device.setOffline(false);
+    await viewer.goto(path);
+    await expect(viewer.getByRole("button", { name: "タップしてはじめる" })).toBeVisible();
+
+    await expect
+      .poll(async () => (await (await page.request.get("/api/answer")).json()).answer?.label ?? null, { timeout: 20_000 })
+      .toBe("いいえ");
+    await page.reload();
+    await expect(page.getByTestId("answer-state")).toContainText("「いいえ」");
+    await device.close();
+  });
+
+  test("写真の途中で電波が切れても、残りの写真をまとめて飛ばさず、電波が戻れば続きが出る", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await addPhotos(page, 12);
+    await waitSaved(page);
+    const path = await publish(page);
+
+    // 写真をまだ1枚も受け取っていない、相手の端末で見る
+    const device = await newDevice(browser, appUrl);
+    const viewer = await device.newPage();
+    await viewer.goto(path);
+    await startViewing(viewer);
+    const moments = viewer.getByTestId("moments");
+    const shown = viewer.locator('.moment[data-active="true"]');
+    await expect(shown).toHaveCount(1);
+
+    // 圏外にする。この時点で取り寄せてあるのは、多くても表示中の写真の4枚先まで
+    await device.setOffline(true);
+    const offlineAt = Number(await moments.getAttribute("data-index"));
+
+    // 5枚先（まだ届いていない写真）まで送る。圏外の間は、飛ばさずに待つ
+    await tapForward(viewer, 5);
+    await expect(viewer.getByText("読み込んでいます…")).toBeVisible();
+    const waitingAt = Number(await moments.getAttribute("data-index"));
+    expect(waitingAt).toBeGreaterThanOrEqual(offlineAt + 5);
+    await viewer.waitForTimeout(2000);
+    await expect(moments).toHaveAttribute("data-index", String(waitingAt));
+    await expect(viewer.getByRole("heading", { name: "テストの問いかけ？" })).toHaveCount(0);
+
+    // 電波が戻ると、待っていた写真がそのまま出る
+    await device.setOffline(false);
+    await expect(shown).toHaveCount(1, { timeout: 5000 });
+    await expect(moments).toHaveAttribute("data-index", String(waitingAt));
+    await device.close();
+  });
+});
+
+test.describe("画面のファイルが届かないとき", () => {
+  test("白い画面のままにせず、読み込み直しを案内する。読み込み直すと見られる", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    const path = await publish(page);
+
+    const device = await newDevice(browser, appUrl);
+    const viewer = await device.newPage();
+    await viewer.route(/\/assets\/viewer-screen-[^/]+\.js$/, (route) => route.abort("connectionfailed"));
+    await viewer.goto(path);
+    await expect(viewer.getByText("読み込めませんでした")).toBeVisible({ timeout: 15_000 });
+
+    await viewer.unroute(/\/assets\/viewer-screen-[^/]+\.js$/);
+    await viewer.getByRole("button", { name: "もう一度読み込む" }).click();
+    await expect(viewer.getByRole("button", { name: "タップしてはじめる" })).toBeVisible({ timeout: 15_000 });
+    await device.close();
+  });
+});
+
+test.describe("編集中に通信が乱れたとき", () => {
+  test("保存の応答が届かなくても、続きを書いて保存でき、自分の保存と衝突したことにならない", async ({ page }) => {
+    await setUpOwner(page);
+
+    // 最初の保存だけ、サーバーには届くが応答が届かない状態にする
+    let dropped = false;
+    await page.route("**/api/page/content", async (route) => {
+      if (dropped) return route.continue();
+      dropped = true;
+      await route.fetch();
+      await route.abort("connectionreset");
+    });
+
+    await section(page, "はじまり").getByLabel("宛名").fill("一回目の宛名");
+    await expect(page.getByTestId("save-state")).toHaveAttribute("data-state", "retrying", { timeout: 15_000 });
+    await section(page, "はじまり").getByLabel("差出人").fill("二回目の差出人");
+
+    await waitSaved(page);
+    await expect(page.getByText("ほかの端末でこのページが更新されました")).toHaveCount(0);
+
+    await page.reload();
+    await expect(section(page, "はじまり").getByLabel("宛名")).toHaveValue("一回目の宛名");
+    await expect(section(page, "はじまり").getByLabel("差出人")).toHaveValue("二回目の差出人");
+  });
+
+  test("写真を送っている間は、プレビューへ移れない（残りの写真が送られなくなるため）", async ({ page }) => {
+    await setUpOwner(page);
+    await page.route("**/api/media?*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.continue();
+    });
+
+    const preview = page.getByRole("button", { name: "プレビュー" });
+    await expect(preview).toBeEnabled();
+    await addPhotosWithoutWaiting(page);
+    await expect(page.getByTestId("upload-state")).toBeVisible();
+    await expect(preview).toBeDisabled();
+    await expect(page.getByRole("button", { name: "ログアウト" })).toBeDisabled();
+
+    await expect(page.getByTestId("moment-item")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.getByTestId("upload-state")).toHaveCount(0);
+    await expect(preview).toBeEnabled();
+  });
+
+  test("上書きするとき、ほかの端末で削除された写真は外してから保存する", async ({ page, browser, appUrl }) => {
+    await setUpOwner(page);
+    await addPhotos(page, 2);
+    await waitSaved(page);
+
+    const device = await newDevice(browser, appUrl);
+    const other = await device.newPage();
+    await logIn(other);
+    await expect(other.getByTestId("moment-item")).toHaveCount(2, { timeout: 20_000 });
+    const removedSource = await other.getByTestId("moment-item").first().getByRole("img").getAttribute("src");
+
+    // 先の端末で1枚目を削除する。保存のあと、写真の実体も消える
+    const items = page.getByTestId("moment-item");
+    await items.first().getByRole("button", { name: "削除" }).click();
+    await items.first().getByRole("button", { name: "削除する" }).click();
+    await waitSaved(page);
+    await expect.poll(async () => (await page.request.get(removedSource ?? "")).status(), { timeout: 15_000 }).toBe(404);
+
+    // 後の端末は、まだ2枚あるつもりで書き換える
+    await other.getByTestId("moment-item").nth(1).getByLabel("一言").fill("後の端末で書いた一言");
+    await other.getByRole("button", { name: "この端末の内容で上書きする" }).click({ timeout: 15_000 });
+    await expect(other.getByTestId("editor-notice")).toContainText("ほかの端末で削除された写真・音楽（1件）");
+    await waitSaved(other);
+    await expect(other.getByTestId("moment-item")).toHaveCount(1);
+
+    await page.reload();
+    await expect(items).toHaveCount(1);
+    await expect(items.first().getByLabel("一言")).toHaveValue("後の端末で書いた一言");
+    await device.close();
+  });
+});
+
+/** 合成の写真を1枚選ぶ（届くのを待たない）。 */
+async function addPhotosWithoutWaiting(page: Page): Promise<void> {
+  await page.getByTestId("photo-input").setInputFiles({
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: createPng(640, 480, [200, 120, 90]),
+  });
+}

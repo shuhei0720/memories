@@ -12,3 +12,13 @@ export function unreferencedMediaIds(candidates: Iterable<string>, contents: Pag
   const referenced = new Set(contents.flatMap(referencedMediaIds));
   return [...candidates].filter((id) => !referenced.has(id));
 }
+
+/** 指定したメディアを使っている写真を外し、BGMが該当すればBGMなしにしたページ内容を返す。 */
+export function withoutMedia(content: PageContent, mediaIds: Iterable<string>): PageContent {
+  const removed = new Set(mediaIds);
+  return {
+    ...content,
+    moments: content.moments.filter((moment) => !removed.has(moment.mediaId)),
+    bgmMediaId: content.bgmMediaId !== null && removed.has(content.bgmMediaId) ? null : content.bgmMediaId,
+  };
+}

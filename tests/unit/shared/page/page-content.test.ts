@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { IMAGE_MAX_DIMENSION } from "../../../../src/shared/media/media-rules";
 import { emptyPageContent, PAGE_LIMITS, pageContentSchema } from "../../../../src/shared/page/page-content";
 import { sampleContent, sampleMoment } from "../../../support/sample-content";
 
@@ -59,6 +60,21 @@ describe("ページ内容のスキーマ", () => {
   it("寸法が0以下・小数の写真は不可", () => {
     expect(parse(sampleContent({ moments: [sampleMoment({ width: 0 })] })).success).toBe(false);
     expect(parse(sampleContent({ moments: [sampleMoment({ height: 10.5 })] })).success).toBe(false);
+  });
+
+  it("写真の件数の上限は 60 件（60件は可、61件は不可）", () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, i) => sampleMoment({ id: `moment${String(i).padStart(12, "0")}` }));
+    expect(PAGE_LIMITS.moments).toBe(60);
+    expect(parse(sampleContent({ moments: many(60) })).success).toBe(true);
+    expect(parse(sampleContent({ moments: many(61) })).success).toBe(false);
+  });
+
+  it("写真の寸法の上限は、アップロードの受け入れと同じ（上限ちょうどは可、1超えると不可）", () => {
+    const withSize = (width: number, height: number) => sampleContent({ moments: [sampleMoment({ width, height })] });
+    expect(parse(withSize(IMAGE_MAX_DIMENSION, IMAGE_MAX_DIMENSION)).success).toBe(true);
+    expect(parse(withSize(IMAGE_MAX_DIMENSION + 1, 800)).success).toBe(false);
+    expect(parse(withSize(1200, IMAGE_MAX_DIMENSION + 1)).success).toBe(false);
   });
 
   it("写真の id が重複していたら不可", () => {

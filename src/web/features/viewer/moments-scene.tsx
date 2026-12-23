@@ -2,12 +2,17 @@ import { type CSSProperties, type PointerEvent, useEffect, useReducer, useRef, u
 import { mediaUrl } from "../../../shared/media/media-api";
 import { momentDurationMs } from "../../../shared/page/moment-duration";
 import type { Moment } from "../../../shared/page/page-content";
-import { backward, forward, INITIAL_PLAYBACK, type Playback, tick } from "./moments-playback";
+import { initialMomentsState, type LoadState, reduceMoments } from "./moments-playback";
+import { usePrefetchImages } from "./use-prefetch-images";
 
 type Props = { moments: Moment[]; onDone: (() => void) | null };
 
 /** 写真が読み込めないまま待つ上限。過ぎたらその写真を飛ばす。 */
 const LOAD_TIMEOUT_MS = 6000;
+/** 読み込みに失敗した写真を、取り直すまでの間隔（一瞬の圏外で写真を飛ばさないため、上限まで取り直す）。 */
+const RELOAD_MS = 1500;
+/** 画面に載せる前後1枚のさらに先を、何枚ぶん先に取り寄せておくか。 */
+const PREFETCH_AHEAD = 3;
 /** これより長く押していたら「止めて見ていた」とみなし、離しても写真を送らない。 */
 const HOLD_MS = 350;
 /** 画面の左側のこの割合をタップすると前の写真へ戻る。 */
@@ -16,48 +21,16 @@ const TICK_MS = 100;
 /** 写真が切り替わる重なりの時間。ゆっくり動かすアニメーションはこの分だけ長く続ける。 */
 const CROSSFADE_MS = 1600;
 
-type LoadState = "loading" | "ready" | "failed";
-type State = { playback: Playback; loads: Record<number, LoadState>; count: number };
-type Action =
-  | { type: "tick"; durationMs: number }
-  | { type: "forward" }
-  | { type: "backward" }
-  | { type: "loaded"; index: number }
-  | { type: "failed"; index: number };
-
-function reduce(state: State, action: Action): State {
-  const isUnavailable = (index: number) => state.loads[index] === "failed";
-  switch (action.type) {
-    case "tick":
-      return { ...state, playback: tick(state.playback, TICK_MS, action.durationMs, state.count, isUnavailable) };
-    case "forward":
-      return { ...state, playback: forward(state.playback, state.count, isUnavailable) };
-    case "backward":
-      return { ...state, playback: backward(state.playback, isUnavailable) };
-    case "loaded":
-      // 時間切れで飛ばした写真が後から届いても、飛ばした扱いのままにする
-      if (state.loads[action.index] !== undefined) return state;
-      return { ...state, loads: { ...state.loads, [action.index]: "ready" } };
-    case "failed": {
-      if (state.loads[action.index] === "failed") return state;
-      const loads: Record<number, LoadState> = { ...state.loads, [action.index]: "failed" };
-      // 表示中の写真が読み込めなければ、止まらずに次へ進む（NFR-004）
-      const playback =
-        action.index === state.playback.index
-          ? forward(state.playback, state.count, (index) => loads[index] === "failed")
-          : state.playback;
-      return { ...state, loads, playback };
-    }
-  }
-}
-
 /**
  * 写真のムービー。1枚ずつ自動で進み、タップで前後に送れ、押している間は止まる。
  * 進行は CSS アニメーションの終了ではなくタイマーで数える（動きを減らす設定でも同じ時間で進むように）。
  */
 export function MomentsScene({ moments, onDone }: Props) {
-  const [state, dispatch] = useReducer(reduce, { playback: INITIAL_PLAYBACK, loads: {}, count: moments.length });
+  const [state, dispatch] = useReducer(reduceMoments, moments.length, initialMomentsState);
   const [held, setHeld] = useState(false);
+  /** 写真ごとの取り直しの回数。増やすと、その写真の <img> を作り直して取り直す。 */
+  const [reloads, setReloads] = useState<Record<number, number>>({});
+  const reloadTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const pressedAt = useRef(0);
 
   const { index, elapsedMs, done } = state.playback;
@@ -70,7 +43,7 @@ export function MomentsScene({ moments, onDone }: Props) {
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
-      if (!document.hidden) dispatch({ type: "tick", durationMs });
+      if (!document.hidden) dispatch({ type: "tick", ms: TICK_MS, durationMs });
     }, TICK_MS);
     return () => clearInterval(timer);
   }, [playing, durationMs, index]);
@@ -78,9 +51,28 @@ export function MomentsScene({ moments, onDone }: Props) {
   // 読み込みが終わらない写真で止まらない
   useEffect(() => {
     if (currentLoad !== "loading") return;
-    const timer = setTimeout(() => dispatch({ type: "failed", index }), LOAD_TIMEOUT_MS);
+    const timer = setTimeout(() => dispatch({ type: "timedOut", index }), LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [currentLoad, index]);
+
+  useEffect(() => {
+    const timers = reloadTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, []);
+
+  // 少し先の写真まで取り寄せておく（電波が一瞬切れても、次の写真はもう手元にある）
+  usePrefetchImages(moments.slice(index + 2, index + 2 + PREFETCH_AHEAD).map((moment) => mediaUrl(moment.mediaId)));
+
+  // 読み込みの失敗は、すぐには「読めない写真」と決めず、間隔をあけて取り直す。飛ばすのは時間切れのときだけ
+  const reloadLater = (position: number) => {
+    const timer = setTimeout(() => {
+      reloadTimers.current.delete(timer);
+      setReloads((counts) => ({ ...counts, [position]: (counts[position] ?? 0) + 1 }));
+    }, RELOAD_MS);
+    reloadTimers.current.add(timer);
+  };
 
   useEffect(() => {
     if (done) onDone?.();
@@ -121,7 +113,9 @@ export function MomentsScene({ moments, onDone }: Props) {
       onContextMenu={(event) => event.preventDefault()}
     >
       {mounted.map(({ moment, position }) => {
-        const url = mediaUrl(moment.mediaId);
+        const reload = reloads[position] ?? 0;
+        // 取り直すときは、失敗した取得の結果が使い回されないようにアドレスを変える
+        const url = reload === 0 ? mediaUrl(moment.mediaId) : `${mediaUrl(moment.mediaId)}?retry=${reload}`;
         const style = { "--duration": `${momentDurationMs(moment.caption) + CROSSFADE_MS}ms` } as CSSProperties;
         return (
           <div
@@ -133,6 +127,7 @@ export function MomentsScene({ moments, onDone }: Props) {
           >
             <div className="moment__backdrop" style={{ backgroundImage: `url("${url}")` }} />
             <img
+              key={reload}
               className="moment__photo"
               src={url}
               alt=""
@@ -141,7 +136,7 @@ export function MomentsScene({ moments, onDone }: Props) {
               draggable={false}
               decoding="async"
               onLoad={() => dispatch({ type: "loaded", index: position })}
-              onError={() => dispatch({ type: "failed", index: position })}
+              onError={() => reloadLater(position)}
             />
           </div>
         );

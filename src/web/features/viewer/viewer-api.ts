@@ -15,6 +15,7 @@ export function getViewContent(): Promise<ViewContent> {
   return api<ViewContent>("/api/view/content");
 }
 
+/** 回答を送る。画面を閉じた直後でも届くよう、送信を続けさせる。 */
 export function sendAnswer(choice: number): Promise<AnswerResponse> {
-  return api<AnswerResponse>("/api/view/answer", { method: "POST", json: { choice } });
+  return api<AnswerResponse>("/api/view/answer", { method: "POST", json: { choice }, keepalive: true });
 }
