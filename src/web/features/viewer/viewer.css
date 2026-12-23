@@ -379,7 +379,7 @@
 .moments__progress li {
   flex: 1;
   height: 2px;
-  background: rgb(28 37 48 / 0.16);
+  background: var(--ink-faint);
   overflow: hidden;
 }
 
@@ -413,11 +413,8 @@
   max-height: 100%;
   aspect-ratio: var(--ratio, 1);
   padding: 7px;
-  background: #fff;
-  box-shadow:
-    0 0 0 1px rgb(28 37 48 / 0.06),
-    0 2px 4px rgb(28 37 48 / 0.12),
-    0 14px 26px -18px rgb(28 37 48 / 0.5);
+  background: var(--print);
+  box-shadow: var(--print-edge);
 }
 
 .moment__crop {
