@@ -9,8 +9,11 @@ type Props = {
   onStart: (() => void) | null;
 };
 
-/** 宛名を縦書きにする長さの決まり（1列の字数と列数）。これを超える宛名は横書きにする。 */
-const NAME_RULE: VerticalRule = { large: 6, medium: 10, maxColumns: 2 };
+/**
+ * 宛名を縦書きにする長さの決まり（1列の字数と列数）。これを超える宛名は横書きにする。
+ * 字数は、宛名のあとに付ける「へ」を含めて数える（「へ」だけが次の列に残らないように）。
+ */
+const NAME_RULE: VerticalRule = { large: 7, medium: 11, maxColumns: 2 };
 
 /**
  * 最初の画面。封筒の表のように、宛名を縦書きで大きく置く。
@@ -18,8 +21,9 @@ const NAME_RULE: VerticalRule = { large: 6, medium: 10, maxColumns: 2 };
  */
 export function OpeningScene({ opening, hasBgm, onStart }: Props) {
   const name = opening?.recipientName ?? "";
-  const fit = verticalFit(name, NAME_RULE);
-  const column = { "--chars": columnChars(name, fit === "medium" ? NAME_RULE.medium : NAME_RULE.large) } as CSSProperties;
+  const address = `${name}へ`;
+  const fit = verticalFit(address, NAME_RULE);
+  const column = { "--chars": columnChars(address, fit === "medium" ? NAME_RULE.medium : NAME_RULE.large) } as CSSProperties;
 
   return (
     <div className="sheet opening">

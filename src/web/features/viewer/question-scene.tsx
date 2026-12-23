@@ -9,7 +9,7 @@ type Props = {
 };
 
 /** 問いかけを縦書きにする長さの決まり（1列の字数と列数）。これを超える問いかけは横書きにする。 */
-const TEXT_RULE: VerticalRule = { large: 8, medium: 13, maxColumns: 3 };
+const TEXT_RULE: VerticalRule = { large: 9, medium: 13, maxColumns: 3 };
 
 /** 問いかけ。間を置いて文が現れ、最後に答えのボタンが出る。短い問いかけは、縦書きで大きく置く。 */
 export function QuestionScene({ lead, text, answers, onAnswer }: Props) {

@@ -267,8 +267,11 @@
 .opening__name {
   margin: 0;
   writing-mode: vertical-rl;
-  /* 列の長さは、字数から決める（まわりに押されて縮むと、列が増えて紙からはみ出すため）。1.6em は「へ」のぶん */
-  height: calc(var(--chars) * 1.22em + 1.6em);
+  /* 列の長さは、字数（「へ」を含む）から決める。まわりに押されて縮むと、列が増えて紙からはみ出すため。
+     余りは1字ぶんより小さくし、どのブラウザでも1列に入る字数が同じになるようにする */
+  height: calc(var(--chars) * 1.22em + 0.3em);
+  /* 列の頭と末に置けない字の決まりを、列の数え方（vertical-fit.ts）とそろえる */
+  line-break: strict;
   /* 背の低い画面では、字を小さくして1画面に収める（1行目は、dvh を知らないブラウザ向け） */
   font-size: clamp(2rem, 9.5vw, 2.5rem);
   font-size: min(clamp(2rem, 9.5vw, 2.5rem), 5.2dvh);
@@ -626,8 +629,9 @@
   place-self: center;
   margin: 0;
   writing-mode: vertical-rl;
-  /* 列の長さは、字数から決める。1em は、行頭に置けない句読点を前の列に収めるための余り */
-  height: calc(var(--chars) * 1.18em + 1em);
+  /* 列の長さは、字数から決める。余りは1字ぶんより小さくし、どのブラウザでも1列に入る字数が同じになるようにする */
+  height: calc(var(--chars) * 1.18em + 0.4em);
+  line-break: strict;
   font-size: clamp(1.7rem, 8vw, 2.1rem);
   font-size: min(clamp(1.7rem, 8vw, 2.1rem), 4.7dvh);
   font-weight: 600;
