@@ -1,0 +1,61 @@
+name: Deploy
+
+# Cloudflare へ公開する。パソコンがなくても、GitHub の画面（Actions → Deploy → Run workflow）から実行できる。
+# 必要なもの: リポジトリのシークレット CLOUDFLARE_API_TOKEN（README の「公開する」を参照）
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  deploy:
+    name: build / deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: トークンが登録されているか確かめる
+        id: token
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::シークレット CLOUDFLARE_API_TOKEN が登録されていません（README の「公開する」を参照）"
+            exit 1
+          else
+            echo "::notice::シークレット CLOUDFLARE_API_TOKEN が未登録のため、公開を省略しました"
+          fi
+      - uses: actions/checkout@v4
+        if: ${{ steps.token.outputs.ready == 'true' }}
+      - uses: actions/setup-node@v4
+        if: ${{ steps.token.outputs.ready == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+      - name: 依存ライブラリを入れてビルドする
+        if: ${{ steps.token.outputs.ready == 'true' }}
+        run: npm ci && npm run build
+      # 公開リポジトリの実行ログは誰でも読める。公開先のアドレスとアカウントIDはログに出さない
+      - name: 保存先（R2 バケット）がなければ作る
+        if: ${{ steps.token.outputs.ready == 'true' }}
+        run: |
+          set -o pipefail
+          if ! npx wrangler r2 bucket info memories-special-page > /dev/null 2>&1; then
+            npx wrangler r2 bucket create memories-special-page 2>&1 | sed -E -f .github/redact.sed
+          fi
+      - name: 公開する
+        if: ${{ steps.token.outputs.ready == 'true' }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy 2>&1 | sed -E -f .github/redact.sed

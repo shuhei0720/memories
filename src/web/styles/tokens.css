@@ -1,0 +1,35 @@
+/* デザイントークン。色・書体・余白はここだけで定義する。 */
+:root {
+  /* 閲覧ページ（夜と灯り） */
+  --night-900: #0b0911;
+  --night-800: #120e1b;
+  --night-700: #1b1526;
+  --night-600: #2a2136;
+  --ivory: #f6efe4;
+  --ivory-dim: #cfc4bb;
+  --mist: #9a8fa3;
+  --gold: #e6c58a;
+  --gold-deep: #c9a15c;
+  --rose: #e9a7ae;
+
+  /* 編集画面（紙） */
+  --paper: #faf7f2;
+  --paper-raised: #ffffff;
+  --ink: #2b2530;
+  --ink-soft: #6b6272;
+  --line: #e6dfd6;
+  --accent: #a9782f;
+  --accent-strong: #8b5f1f;
+  --danger: #b4443c;
+  --ok: #3f7d58;
+
+  --font-mincho: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --font-latin: "Cormorant Garamond", "Shippori Mincho", "Hiragino Mincho ProN", serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Segoe UI", sans-serif;
+
+  --radius-s: 8px;
+  --radius-m: 14px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}

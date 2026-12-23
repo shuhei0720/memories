@@ -1,0 +1,51 @@
+import type { UploadedMedia } from "../../../shared/media/media-api";
+import type { MediaKind } from "../../../shared/media/media-rules";
+import type {
+  AccessRequest,
+  AccessResponse,
+  EditorPage,
+  PublishedResponse,
+  SaveContentResponse,
+  SlugResponse,
+} from "../../../shared/page/page-api";
+import type { PageContent } from "../../../shared/page/page-content";
+import type { AnswerStatus } from "../../../shared/viewing/viewing-api";
+import { api } from "../../lib/api/http";
+
+export function getPage(): Promise<EditorPage> {
+  return api<EditorPage>("/api/page");
+}
+
+export function saveContent(baseRevision: number, content: PageContent): Promise<SaveContentResponse> {
+  return api<SaveContentResponse>("/api/page/content", { method: "PUT", json: { baseRevision, content } });
+}
+
+export function updateAccess(request: AccessRequest): Promise<AccessResponse> {
+  return api<AccessResponse>("/api/page/access", { method: "PUT", json: request });
+}
+
+export function setPublished(published: boolean): Promise<PublishedResponse> {
+  return api<PublishedResponse>("/api/page/published", { method: "PUT", json: { published } });
+}
+
+export function regenerateSlug(): Promise<SlugResponse> {
+  return api<SlugResponse>("/api/page/slug", { method: "POST" });
+}
+
+/** メディアを送る。blob.type が Content-Type になる。写真以外は width・height に 0 を渡す。 */
+export function uploadMedia(kind: MediaKind, blob: Blob, width: number, height: number): Promise<UploadedMedia> {
+  const query = new URLSearchParams({ kind, width: String(width), height: String(height) });
+  return api<UploadedMedia>(`/api/media?${query.toString()}`, { method: "POST", body: blob });
+}
+
+export function deleteMedia(id: string): Promise<void> {
+  return api<void>(`/api/media/${id}`, { method: "DELETE" });
+}
+
+export function getAnswer(): Promise<AnswerStatus> {
+  return api<AnswerStatus>("/api/answer");
+}
+
+export function resetAnswer(): Promise<void> {
+  return api<void>("/api/answer", { method: "DELETE" });
+}

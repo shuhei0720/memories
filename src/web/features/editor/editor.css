@@ -1,0 +1,459 @@
+/* 編集画面（紙）。明るい背景に、入力しやすい大きさの欄を縦に並べる。 */
+
+.editor {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+.editor--center {
+  display: grid;
+  place-items: center;
+  padding: 24px 20px;
+}
+
+.editor__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: rgb(250 247 242 / 0.94);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.editor__title {
+  margin: 0;
+  font-family: var(--font-mincho);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.editor__save {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.editor__save::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  vertical-align: 1px;
+}
+
+.editor__save[data-state="saved"]::before {
+  background: var(--ok);
+}
+
+.editor__save[data-state="pending"]::before,
+.editor__save[data-state="saving"]::before {
+  background: var(--accent);
+}
+
+.editor__save[data-state="retrying"],
+.editor__save[data-state="conflict"],
+.editor__save[data-state="signedOut"],
+.editor__save[data-state="rejected"] {
+  color: var(--danger);
+}
+
+.editor__save[data-state="retrying"]::before,
+.editor__save[data-state="conflict"]::before,
+.editor__save[data-state="signedOut"]::before,
+.editor__save[data-state="rejected"]::before {
+  background: var(--danger);
+}
+
+.editor__body {
+  width: min(100%, 640px);
+  margin: 0 auto;
+  padding: 16px 14px 0;
+  display: grid;
+  gap: 16px;
+}
+
+.editor__footer {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 0;
+}
+
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-mincho);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.card__step {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.card__lead {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.subsection {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.subsection__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.field__count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: #a39aa8;
+}
+
+.field__count[data-near="true"] {
+  color: var(--danger);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  /* 16px 未満だと iOS が入力時に画面を拡大する */
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 3.2em;
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.field__hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.button--primary:active {
+  background: var(--accent-strong);
+}
+
+.button--quiet {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.button--quiet-danger {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--danger);
+}
+
+.button--danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.button-row,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.note--warn {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: #fbefe9;
+  color: #8a3a2c;
+}
+
+.note--ok {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: #eaf4ee;
+  color: #2f6145;
+}
+
+.banner {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e7b8ac;
+  border-radius: var(--radius-m);
+  background: #fdf3ef;
+  color: #7a2f22;
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.banner p {
+  margin: 0;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #efeae3;
+  color: var(--ink-soft);
+}
+
+.chip[data-tone="ok"] {
+  background: #e2f1e8;
+  color: #2f6145;
+}
+
+.chip[data-tone="warn"] {
+  background: #fbefe9;
+  color: #8a3a2c;
+}
+
+/* 写真の並び */
+.moment-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moment-list:empty {
+  display: none;
+}
+
+.moment-item {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: #fdfcfa;
+}
+
+.moment-item__media {
+  position: relative;
+  align-self: start;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ece6dd;
+}
+
+.moment-item__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.moment-item__number {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.moment-item__fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.moment-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moment-item__actions .button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+
+/* 音楽 */
+.bgm {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.bgm audio {
+  width: 100%;
+}
+
+/* 公開 */
+.url {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-s);
+  background: #fdfcfa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.qr-box {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: #fff;
+}
+
+.qr {
+  width: min(100%, 220px);
+  height: auto;
+}
+
+/* 回答 */
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-mincho);
+  font-size: 1.15rem;
+}
+
+.answer--none {
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.answer time {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}

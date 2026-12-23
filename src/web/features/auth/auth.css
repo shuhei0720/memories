@@ -1,0 +1,83 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 20px;
+  background: radial-gradient(120% 80% at 50% 0%, #fffdf9 0%, var(--paper) 60%);
+}
+
+.auth__card {
+  width: min(100%, 400px);
+  display: grid;
+  gap: 16px;
+  padding: 32px 24px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: 0 18px 40px -28px rgb(43 37 48 / 0.35);
+}
+
+.auth__eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.24em;
+  color: var(--accent);
+}
+
+.auth__title {
+  margin: 0;
+  font-family: var(--font-mincho);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.auth__lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.auth__field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.auth__field input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 1rem; /* iOS で入力時に拡大されない大きさ */
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.auth__field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.auth__error {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--danger);
+}
+
+.auth__submit {
+  padding: 14px 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-pill);
+}
+
+.auth__submit:disabled {
+  opacity: 0.6;
+}

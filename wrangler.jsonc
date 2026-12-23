@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "memories",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // 公開する入口は workers.dev の1つだけにする（版ごとのプレビュー用URLは作らない）
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    // SPA（vite build の出力）。/api と /media だけ Worker を通し、それ以外は静的アセットとして配信する
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*"]
+  },
+  "r2_buckets": [
+    // デプロイ時にバケットが無ければ wrangler が自動で作成する
+    { "binding": "BUCKET", "bucket_name": "memories-special-page" }
+  ],
+  // アプリが出すログ（docs/rules/logging.md）だけを残す。リクエスト単位の自動ログは、URLなどが残るので無効にする
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}
