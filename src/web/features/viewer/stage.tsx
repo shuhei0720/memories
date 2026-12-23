@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type SyntheticEvent, useMemo, useState } from "react";
 import { mediaUrl } from "../../../shared/media/media-api";
 import { buildScenes, type Scene } from "../../../shared/page/scenes";
 import type { ViewContent } from "../../../shared/viewing/viewing-api";
@@ -76,8 +76,20 @@ export function Stage({ view, preview }: Props) {
 
   const current = step.at === "scene" ? middle[step.index] : undefined;
 
+  // BGMが止まっていたら（読み込みの失敗・着信などの中断のあと）、次のタップで流し直す。音のボタンは自分で扱う
+  const resumeBgm = (event: SyntheticEvent) => {
+    if (event.target instanceof Element && event.target.closest(".stage__mute")) return;
+    bgm.resume();
+  };
+
   return (
-    <div className="stage" data-step={stepKey(step)} data-bgm={bgm.playing ? "playing" : "stopped"}>
+    <div
+      className="stage"
+      data-step={stepKey(step)}
+      data-bgm={bgm.playing ? "playing" : "stopped"}
+      onPointerUpCapture={resumeBgm}
+      onClickCapture={resumeBgm}
+    >
       <div className="scene" key={stepKey(step)}>
         {step.at === "opening" && (
           <OpeningScene opening={opening} hasBgm={bgm.available} onStart={advance ? start : null} />

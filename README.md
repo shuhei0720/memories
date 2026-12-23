@@ -28,6 +28,8 @@ R2 を有効にするときに支払い方法の登録を求められますが�
    - 「トークンを作成」→ テンプレート **Cloudflare Workers を編集する**（Edit Cloudflare Workers）
    - アカウントリソースは自分のアカウント、ゾーンリソースは「すべてのゾーン」
    - 作成後に表示されるトークンをコピーする（一度しか表示されません。人に見せない・どこにも貼らない）
+   - このトークンは公開のときにだけ使います。しばらくプログラムを更新しないなら、公開のあとで同じ画面から削除しておくと安心です
+     （削除してもサイトは動き続けます。次に更新するときに作り直します）
 5. GitHub のリポジトリで **Settings → Secrets and variables → Actions → New repository secret** を開き、
    Name に `CLOUDFLARE_API_TOKEN`、Secret にコピーしたトークンを入れて保存する
 6. リポジトリの **Actions → Deploy → Run workflow** を押す（1〜2分で終わります）

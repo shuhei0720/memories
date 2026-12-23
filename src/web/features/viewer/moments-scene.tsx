@@ -2,15 +2,13 @@ import { type CSSProperties, type PointerEvent, useEffect, useReducer, useRef, u
 import { mediaUrl } from "../../../shared/media/media-api";
 import { momentDurationMs } from "../../../shared/page/moment-duration";
 import type { Moment } from "../../../shared/page/page-content";
-import { initialMomentsState, type LoadState, reduceMoments } from "./moments-playback";
+import { initialMomentsState, type LoadState, loadTimeoutMs, reduceMoments } from "./moments-playback";
 import { usePrefetchImages } from "./use-prefetch-images";
 
 type Props = { moments: Moment[]; onDone: (() => void) | null };
 
-/** 写真が読み込めないまま待つ上限。過ぎたらその写真を飛ばす。 */
-const LOAD_TIMEOUT_MS = 6000;
-/** 読み込みに失敗した写真を、取り直すまでの間隔（一瞬の圏外で写真を飛ばさないため、上限まで取り直す）。 */
-const RELOAD_MS = 1500;
+/** 読み込みに失敗した写真を、取り直すまでの間隔（一瞬の圏外で写真を飛ばさないため、時間切れまで取り直す）。 */
+const RELOAD_MS = 1200;
 /** 画面に載せる前後1枚のさらに先を、何枚ぶん先に取り寄せておくか。 */
 const PREFETCH_AHEAD = 3;
 /** これより長く押していたら「止めて見ていた」とみなし、離しても写真を送らない。 */
@@ -38,6 +36,7 @@ export function MomentsScene({ moments, onDone }: Props) {
   const currentLoad: LoadState = state.loads[index] ?? "loading";
   const durationMs = current ? momentDurationMs(current.caption) : 0;
   const playing = currentLoad === "ready" && !held && !done;
+  const timeoutMs = loadTimeoutMs(state);
 
   // 表示時間を数える。写真が出るまで・押している間・画面が隠れている間は数えない
   useEffect(() => {
@@ -51,9 +50,9 @@ export function MomentsScene({ moments, onDone }: Props) {
   // 読み込みが終わらない写真で止まらない
   useEffect(() => {
     if (currentLoad !== "loading") return;
-    const timer = setTimeout(() => dispatch({ type: "timedOut", index }), LOAD_TIMEOUT_MS);
+    const timer = setTimeout(() => dispatch({ type: "timedOut", index }), timeoutMs);
     return () => clearTimeout(timer);
-  }, [currentLoad, index]);
+  }, [currentLoad, index, timeoutMs]);
 
   useEffect(() => {
     const timers = reloadTimers.current;
@@ -155,7 +154,12 @@ export function MomentsScene({ moments, onDone }: Props) {
         })}
       </ol>
 
-      {currentLoad === "loading" && <p className="moments__loading">読み込んでいます…</p>}
+      {currentLoad === "loading" && (
+        <p className="moments__loading">
+          読み込んでいます…
+          {state.timeouts > 0 && <span>画面の右側をタップすると、次へ進めます</span>}
+        </p>
+      )}
 
       {(current.label || current.caption) && currentLoad === "ready" && (
         <div className="moments__words" key={current.id}>

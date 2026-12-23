@@ -101,12 +101,13 @@ test.describe("閲覧中に電波が切れたとき", () => {
     await device.setOffline(true);
     const offlineAt = Number(await moments.getAttribute("data-index"));
 
-    // 5枚先（まだ届いていない写真）まで送る。圏外の間は、飛ばさずに待つ
+    // 5枚先（まだ届いていない写真）まで送る。圏外の間は、飛ばさずに、写真を取り直しながら待つ
+    const retriedTwice = viewer.waitForRequest((request) => /\/media\/[a-z0-9]+\?retry=2$/.test(request.url()));
     await tapForward(viewer, 5);
     await expect(viewer.getByText("読み込んでいます…")).toBeVisible();
     const waitingAt = Number(await moments.getAttribute("data-index"));
     expect(waitingAt).toBeGreaterThanOrEqual(offlineAt + 5);
-    await viewer.waitForTimeout(2000);
+    await retriedTwice;
     await expect(moments).toHaveAttribute("data-index", String(waitingAt));
     await expect(viewer.getByRole("heading", { name: "テストの問いかけ？" })).toHaveCount(0);
 
@@ -115,6 +116,42 @@ test.describe("閲覧中に電波が切れたとき", () => {
     await expect(shown).toHaveCount(1, { timeout: 5000 });
     await expect(moments).toHaveAttribute("data-index", String(waitingAt));
     await device.close();
+  });
+});
+
+test.describe("リハーサルの答えが端末に残ったとき", () => {
+  test("送れないまま残った答えは、編集画面で気づいて消せる。消したあとは、本番の答えが記録される", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    const path = await publish(page);
+
+    // 編集者が自分の端末で通常のURLを開いてリハーサルし、圏外のまま答えてページを離れる
+    await page.goto(path);
+    await startViewing(page);
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: "はい", exact: true }).click({ timeout: 20_000 });
+    await expect(page.getByTestId("finale-record")).toHaveAttribute("data-delivery", "waiting", { timeout: 15_000 });
+    await page.goto("about:blank");
+    await page.context().setOffline(false);
+
+    // 編集画面は、記録がないことに加えて、この端末に答えが残っていることを知らせる
+    await page.goto("/edit");
+    await expect(page.getByTestId("answer-state")).toHaveText("まだ回答はありません");
+    await expect(page.getByTestId("answer-leftover")).toBeVisible();
+    await page.getByRole("button", { name: "この端末に残った答えを消す" }).click();
+    await expect(page.getByTestId("answer-leftover")).toHaveCount(0);
+
+    // 同じ端末で開き直しても、リハーサルの答え（はい）は送られず、あらためて選んだ答えが記録される
+    await page.goto(path);
+    await startViewing(page);
+    await page.getByRole("button", { name: "いいえ", exact: true }).click({ timeout: 20_000 });
+    await expect(page.getByTestId("finale-record")).toHaveAttribute("data-delivery", "recorded", { timeout: 15_000 });
+    await expect(page.getByTestId("finale-record")).toContainText("「いいえ」");
+
+    await page.goto("/edit");
+    await expect(page.getByTestId("answer-state")).toContainText("「いいえ」");
+    await expect(page.getByTestId("answer-leftover")).toHaveCount(0);
   });
 });
 
@@ -210,6 +247,54 @@ test.describe("編集中に通信が乱れたとき", () => {
     await page.reload();
     await expect(items).toHaveCount(1);
     await expect(items.first().getByLabel("一言")).toHaveValue("後の端末で書いた一言");
+    await device.close();
+  });
+
+  test("上書きの確認が終わるまで「最新を読み込む」は押せない。確かめられなかった写真は外さない", async ({
+    page,
+    browser,
+    appUrl,
+  }) => {
+    await setUpOwner(page);
+    await addPhotos(page, 2);
+    await waitSaved(page);
+
+    const device = await newDevice(browser, appUrl);
+    const other = await device.newPage();
+    await logIn(other);
+    await expect(other.getByTestId("moment-item")).toHaveCount(2, { timeout: 20_000 });
+
+    // 先の端末が書き換えたあとで、後の端末も書き換える（保存がぶつかる）
+    await page.getByTestId("moment-item").first().getByLabel("一言").fill("先の端末で書いた一言");
+    await waitSaved(page);
+    await other.getByTestId("moment-item").nth(1).getByLabel("一言").fill("後の端末で書いた一言");
+    const overwrite = other.getByRole("button", { name: "この端末の内容で上書きする" });
+    await expect(overwrite).toBeVisible({ timeout: 15_000 });
+
+    // 写真があるかどうかの確認が、返ってこない
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await other.route("**/media/**", async (route) => {
+      if (route.request().headers().range !== "bytes=0-0") return route.fallback();
+      await held;
+      await route.abort("connectionreset");
+    });
+
+    await overwrite.click();
+    await expect(other.getByRole("button", { name: "確認しています…" })).toBeDisabled();
+    await expect(other.getByRole("button", { name: "最新を読み込む" })).toBeDisabled();
+
+    // 確認は失敗に終わる。確かめられなかった写真は外さずに、そのまま上書きする
+    release();
+    await waitSaved(other);
+    await expect(other.getByTestId("moment-item")).toHaveCount(2);
+    await expect(other.getByTestId("editor-notice")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByTestId("moment-item")).toHaveCount(2);
+    await expect(page.getByTestId("moment-item").nth(1).getByLabel("一言")).toHaveValue("後の端末で書いた一言");
     await device.close();
   });
 });

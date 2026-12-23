@@ -8,8 +8,16 @@ export type Bgm = {
   muted: boolean;
   /** 再生を始める。ブラウザの制約のため、必ずタップなどの操作の中から呼ぶ。 */
   start: () => void;
+  /** 流したいのに止まっていたら流し直す。操作（タップ）の中から呼ぶ。 */
+  resume: () => void;
   toggleMuted: () => void;
 };
+
+/** 流す。読み込みに失敗していたら取り直してから流す。再生が拒否されても（消音モードなど）、進行は続ける。 */
+function playFrom(audio: HTMLAudioElement): void {
+  if (audio.error !== null) audio.load();
+  void audio.play().catch(() => undefined);
+}
 
 /**
  * BGMの再生を受け持つ。読み込みや再生に失敗しても、ページの進行は止めない。
@@ -33,7 +41,7 @@ export function useBgm(mediaId: string | null): Bgm {
     const onPause = () => setPlaying(false);
     const onVisibility = () => {
       if (document.hidden) audio.pause();
-      else if (wantedRef.current) void audio.play().catch(() => undefined);
+      else if (wantedRef.current) playFrom(audio);
     };
     audio.addEventListener("playing", onPlaying);
     audio.addEventListener("pause", onPause);
@@ -49,28 +57,28 @@ export function useBgm(mediaId: string | null): Bgm {
     };
   }, [mediaId]);
 
-  /** 流す。読み込みに失敗していたら取り直してから流す。操作（タップ）の中から呼ぶこと。 */
-  const play = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.error !== null) audio.load();
-    // 再生が拒否されても（消音モードや読み込み失敗）、進行は続ける
-    void audio.play().catch(() => undefined);
-  }, []);
-
   const start = useCallback(() => {
     wantedRef.current = true;
-    play();
-  }, [play]);
+    if (audioRef.current) playFrom(audioRef.current);
+  }, []);
+
+  const resume = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio && wantedRef.current && audio.paused && !audio.muted) playFrom(audio);
+  }, []);
 
   const toggleMuted = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    // 流したいのに止まっているとき（読み込みの失敗・着信などの中断のあと）は、消音にせず流し直す
+    if (wantedRef.current && audio.paused && !audio.muted) {
+      playFrom(audio);
+      return;
+    }
     audio.muted = !audio.muted;
     setMuted(audio.muted);
-    // 音を出す操作のときに止まっていたら（着信などの中断のあと）、流し直す
-    if (!audio.muted && audio.paused && wantedRef.current) play();
-  }, [play]);
+    if (!audio.muted && audio.paused && wantedRef.current) playFrom(audio);
+  }, []);
 
-  return { available, playing, muted, start, toggleMuted };
+  return { available, playing, muted, start, resume, toggleMuted };
 }

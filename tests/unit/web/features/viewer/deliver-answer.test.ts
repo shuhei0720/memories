@@ -5,8 +5,8 @@ import { ApiError, NetworkError } from "../../../../../src/web/lib/api/http";
 
 const RECORDED: AnswerResponse = { answer: { choice: 0, label: "はい", answeredAt: "2026-03-05T11:31:05.000Z" } };
 
-function apiError(status: number): ApiError {
-  return new ApiError(status, "x", { code: "x", message: "x" });
+function apiError(status: number, code = "unknown"): ApiError {
+  return new ApiError(status, code, { code, message: "x" });
 }
 
 /** 決めた順に失敗し、最後に成功する送信。 */
@@ -68,12 +68,25 @@ describe("回答の送信", () => {
     expect(t.sent).toHaveLength(2);
   });
 
-  it.each([400, 401, 404])("受け付けられない応答（%i）は、送り直さずに rejected を返す", async (status) => {
-    const t = deps([apiError(status)]);
-    await expect(deliverAnswer(0, t.deps)).resolves.toEqual({ status: "rejected", httpStatus: status });
+  it.each([
+    [400, "invalid_choice"],
+    [401, "locked"],
+    [404, "not_found"],
+  ])("このアプリが返した「受け付けられない」（%i %s）は、送り直さずに rejected を返す", async (status, code) => {
+    const t = deps([apiError(status, code)]);
+    await expect(deliverAnswer(0, t.deps)).resolves.toEqual({ status: "rejected", code });
     expect(t.sent).toHaveLength(1);
     expect(t.waits).toEqual([]);
   });
+
+  it.each([400, 403, 408])(
+    "このアプリのものではない 4xx（%i。公衆Wi-Fiの認証画面など）は、受け付けられないと決めつけずに送り直す",
+    async (status) => {
+      const t = deps([apiError(status)]);
+      await expect(deliverAnswer(0, t.deps)).resolves.toMatchObject({ status: "recorded" });
+      expect(t.sent).toHaveLength(2);
+    },
+  );
 
   it("画面を離れたら、送り直しをやめる", async () => {
     const { send, sent } = sender([new NetworkError(), new NetworkError()]);

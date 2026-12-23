@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AnswerRecord, ViewContent } from "../../../shared/viewing/viewing-api";
+import {
+  clearPendingAnswer,
+  isPendingAnswerFresh,
+  loadPendingAnswer,
+  type PendingAnswer,
+  pendingAnswerStorage,
+  savePendingAnswer,
+} from "../../lib/pending-answer";
 import { deliverAnswer } from "./deliver-answer";
-import { clearPendingAnswer, loadPendingAnswer, type PendingAnswer, savePendingAnswer } from "./pending-answer";
 import { sendAnswer } from "./viewer-api";
 
 /**
@@ -17,14 +24,6 @@ export type Answering = {
   /** 答えを選ぶ。すでに答えがあるときは何も変えない（最初の一回だけ）。 */
   choose: (choice: number, label: string) => void;
 };
-
-function storage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** 次に送り直すまで待つ。電波が戻った・画面に戻ってきたときは、待ちを切り上げてすぐ送る。 */
 function waitOrWake(ms: number, signal: AbortSignal): Promise<void> {
@@ -55,8 +54,8 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
   const answers = view.content.question.answers;
   const [outbox, setOutbox] = useState<PendingAnswer | null>(() => {
     if (preview || view.answer !== null) return null;
-    const store = storage();
-    return store ? loadPendingAnswer(store, answers) : null;
+    const store = pendingAnswerStorage();
+    return store ? loadPendingAnswer(store, answers, new Date()) : null;
   });
   const [answer, setAnswer] = useState<AnswerRecord | null>(view.answer ?? outbox);
   const [delivery, setDelivery] = useState<Delivery>(
@@ -65,7 +64,7 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
 
   useEffect(() => {
     // すでに記録があるなら、古い控えは要らない
-    const store = storage();
+    const store = pendingAnswerStorage();
     if (!preview && view.answer !== null && store) clearPendingAnswer(store);
   }, [preview, view.answer]);
 
@@ -75,19 +74,21 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
     void deliverAnswer(outbox.choice, {
       send: sendAnswer,
       wait: (ms) => waitOrWake(ms, controller.signal),
-      isCancelled: () => controller.signal.aborted,
+      // 開いたままのタブでも、古くなった控えは送らない
+      isCancelled: () => controller.signal.aborted || !isPendingAnswerFresh(outbox, new Date()),
       onRetry: () => setDelivery("waiting"),
     }).then((result) => {
-      if (result.status === "cancelled" || controller.signal.aborted) return;
-      const store = storage();
+      if (controller.signal.aborted) return;
+      const store = pendingAnswerStorage();
       if (result.status === "recorded") {
         setAnswer(result.answer);
         setDelivery("recorded");
         if (store) clearPendingAnswer(store);
       } else {
         setDelivery("rejected");
-        // 選択肢そのものが無効なら、控えを残しても次も受け付けられない
-        if (result.httpStatus === 400 && store) clearPendingAnswer(store);
+        // 合言葉の入れ直しで通れるようになる場合（locked）だけ、控えを残して次に開いたときに送る
+        const keep = result.status === "rejected" && result.code === "locked";
+        if (!keep && store) clearPendingAnswer(store);
       }
       setOutbox(null);
     });
@@ -100,7 +101,7 @@ export function useAnswer(view: ViewContent, preview: boolean): Answering {
       const pending: PendingAnswer = { choice, label, answeredAt: new Date().toISOString() };
       setAnswer(pending);
       if (preview) return;
-      const store = storage();
+      const store = pendingAnswerStorage();
       if (store) savePendingAnswer(store, pending);
       setDelivery("sending");
       setOutbox(pending);

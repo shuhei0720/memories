@@ -1,6 +1,6 @@
 import "./editor.css";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Redirect } from "wouter";
 import { referencedMediaIds, withoutMedia } from "../../../shared/page/media-refs";
 import type { EditorPage } from "../../../shared/page/page-api";
@@ -90,6 +90,15 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
 
   const trackUpload = useCallback((active: boolean) => setUploads((count) => count + (active ? 1 : -1)), []);
 
+  // 「最新を読み込む」などで画面が作り直されたあとに、古い画面の処理が保存を送らないようにする
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // 写真や音楽を送っている途中で画面を離れると、残りが送られない。離れる前に確かめる
   useEffect(() => {
     if (!uploading) return;
@@ -103,13 +112,14 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
     setResolving(true);
     try {
       const missing = await findMissingMedia(referencedMediaIds(content));
+      if (!mountedRef.current) return;
       if (missing.length > 0) {
         update((current) => withoutMedia(current, missing));
         setNotice(`ほかの端末で削除された写真・音楽（${missing.length}件）は、このページから外しました。`);
       }
       autosave.overwrite();
     } finally {
-      setResolving(false);
+      if (mountedRef.current) setResolving(false);
     }
   };
 
@@ -117,7 +127,10 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
   const leaveTo = async (prepare: () => Promise<unknown>, destination: string) => {
     setLeaving(true);
     try {
-      if (!(await autosave.flush())) return;
+      if (!(await autosave.flush())) {
+        setNotice("まだ保存できていないため、移動できませんでした。通信環境を確認して、もう一度押してください。");
+        return;
+      }
       await prepare();
       location.assign(destination);
     } catch {
@@ -154,11 +167,11 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
           <div className="banner" role="alert">
             <p>ほかの端末でこのページが更新されました。どちらを残すか選んでください。</p>
             <div className="button-row">
-              <button type="button" className="button button--primary" onClick={onReload}>
+              <button type="button" className="button button--primary" disabled={resolving} onClick={onReload}>
                 最新を読み込む
               </button>
               <button type="button" className="button button--quiet" disabled={resolving} onClick={() => void overwrite()}>
-                この端末の内容で上書きする
+                {resolving ? "確認しています…" : "この端末の内容で上書きする"}
               </button>
             </div>
             <p className="note">「最新を読み込む」を選ぶと、この端末でまだ保存されていない変更は消えます。</p>

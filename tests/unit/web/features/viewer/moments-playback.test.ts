@@ -4,6 +4,7 @@ import {
   forward,
   INITIAL_PLAYBACK,
   initialMomentsState,
+  loadTimeoutMs,
   type MomentsState,
   reduceMoments,
   tick,
@@ -134,5 +135,25 @@ describe("写真の読み込みと再生位置をあわせた状態", () => {
     expect(state.playback).toEqual({ index: 0, elapsedMs: 100, done: false });
     state = reduceMoments(state, { type: "tick", ms: 100, durationMs: 200 });
     expect(state.playback).toEqual({ index: 1, elapsedMs: 0, done: false });
+  });
+});
+
+describe("読み込めない写真を待つ時間", () => {
+  const timedOut = (state: MomentsState, index: number) => reduceMoments(state, { type: "timedOut", index });
+
+  it("ふだんは6秒待つ（一瞬の圏外で写真を飛ばさない）", () => {
+    expect(loadTimeoutMs(initialMomentsState(10))).toBe(6000);
+    expect(loadTimeoutMs(timedOut(initialMomentsState(10), 0))).toBe(6000);
+  });
+
+  it("2枚つづけて時間切れになったら、以後は1.5秒だけ待つ（読めない写真が続いても、長く止まって見えないように）", () => {
+    const state = timedOut(timedOut(initialMomentsState(10), 0), 1);
+    expect(loadTimeoutMs(state)).toBe(1500);
+    expect(loadTimeoutMs(timedOut(state, 2))).toBe(1500);
+  });
+
+  it("1枚でも読み込めたら、6秒に戻る", () => {
+    const state = timedOut(timedOut(initialMomentsState(10), 0), 1);
+    expect(loadTimeoutMs(reduceMoments(state, { type: "loaded", index: 2 }))).toBe(6000);
   });
 });

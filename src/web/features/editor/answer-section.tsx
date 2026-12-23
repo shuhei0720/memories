@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AnswerRecord } from "../../../shared/viewing/viewing-api";
 import { formatDateTime } from "../../lib/format-date-time";
+import { clearPendingAnswer, hasPendingAnswer, pendingAnswerStorage } from "../../lib/pending-answer";
 import { getAnswer, resetAnswer } from "./editor-api";
 import { ConfirmButton } from "./field";
 
@@ -10,6 +11,17 @@ type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; answer
 export function AnswerSection() {
   const [state, setState] = useState<Loaded>({ kind: "loading" });
   const [reloads, setReloads] = useState(0);
+  /** この端末に、送れないまま残っている答えの控えがあるか（この端末で通常のURLを開いて答えたときに残ることがある）。 */
+  const [leftover, setLeftover] = useState(() => {
+    const storage = pendingAnswerStorage();
+    return storage !== null && hasPendingAnswer(storage);
+  });
+
+  const clearLeftover = () => {
+    const storage = pendingAnswerStorage();
+    if (storage) clearPendingAnswer(storage);
+    setLeftover(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +44,14 @@ export function AnswerSection() {
   };
 
   const reset = () => {
-    resetAnswer().then(reload, () => setState({ kind: "failed" }));
+    resetAnswer().then(
+      () => {
+        // この端末に残っている控えも消す（残っていると、次にページを開いたときに同じ答えが送られてしまう）
+        clearLeftover();
+        reload();
+      },
+      () => setState({ kind: "failed" }),
+    );
   };
 
   return (
@@ -65,6 +84,18 @@ export function AnswerSection() {
           </p>
           <ConfirmButton label="回答の記録を消す" confirmLabel="消す" onConfirm={reset} />
         </>
+      )}
+
+      {leftover && (
+        <div className="banner" role="status" data-testid="answer-leftover">
+          <p>
+            この端末に、まだ送れていない答えが残っています。リハーサルのものなら消してください
+            （残っていると、次にこの端末でページを開いたときに送られます）。
+          </p>
+          <button type="button" className="button button--quiet" onClick={clearLeftover}>
+            この端末に残った答えを消す
+          </button>
+        </div>
       )}
 
       <div className="button-row">

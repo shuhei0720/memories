@@ -10,7 +10,7 @@ import { openView, unlockedViewer, unlockView } from "./support/viewing-scenario
 
 type LogLine = { level: string; name: string; requestId: string } & Record<string, unknown>;
 
-const CONSOLE_METHODS = ["log", "warn", "error"] as const;
+const CONSOLE_METHODS = ["log", "info", "debug", "warn", "error"] as const;
 
 /** テスト中に console へ書かれた行（書かれた順）。 */
 let written: string[] = [];
