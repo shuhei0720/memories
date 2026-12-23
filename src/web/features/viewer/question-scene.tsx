@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from "react";
-import { verticalFit, type VerticalRule } from "./vertical-fit";
+import { columnChars, verticalFit, type VerticalRule } from "./vertical-fit";
 
 type Props = {
   lead: string;
@@ -15,7 +15,7 @@ const TEXT_RULE: VerticalRule = { large: 8, medium: 13, maxColumns: 3 };
 export function QuestionScene({ lead, text, answers, onAnswer }: Props) {
   const [chosen, setChosen] = useState<number | null>(null);
   const fit = verticalFit(text, TEXT_RULE);
-  const perColumn = { "--chars": fit === "medium" ? TEXT_RULE.medium : TEXT_RULE.large } as CSSProperties;
+  const column = { "--chars": columnChars(text, fit === "medium" ? TEXT_RULE.medium : TEXT_RULE.large) } as CSSProperties;
 
   const choose = (choice: number, label: string) => {
     if (chosen !== null) return;
@@ -26,7 +26,7 @@ export function QuestionScene({ lead, text, answers, onAnswer }: Props) {
   return (
     <div className="sheet question">
       <p className="question__lead">{lead}</p>
-      <h1 className="question__text" data-fit={fit} style={perColumn}>
+      <h1 className="question__text" data-fit={fit} style={column}>
         {text}
       </h1>
       <div className="question__answers">

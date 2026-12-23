@@ -16,8 +16,14 @@ const HOLD_MS = 350;
 /** 画面の左側のこの割合をタップすると前の写真へ戻る。 */
 const BACK_ZONE = 0.3;
 const TICK_MS = 100;
+/** 一言がこの字数・行数を超えたら、小さい字で組む（写真の場所を取りすぎないように）。 */
+const LONG_CAPTION = { chars: 60, lines: 3 };
 /** 写真が切り替わる重なりの時間。ゆっくり動かすアニメーションはこの分だけ長く続ける。 */
 const CROSSFADE_MS = 1600;
+
+function isLongCaption(caption: string): boolean {
+  return Array.from(caption).length > LONG_CAPTION.chars || caption.split("\n").length > LONG_CAPTION.lines;
+}
 
 /**
  * 写真のムービー。1枚ずつ自動で進み、タップで前後に送れ、押している間は止まる。
@@ -166,8 +172,8 @@ export function MomentsScene({ moments, onDone }: Props) {
         </p>
       )}
 
-      {/* 写真の下の余白。言葉がない写真でも高さを保ち、写真の大きさが1枚ごとに変わらないようにする */}
-      <div className="moments__foot">
+      {/* 写真の下の余白。言葉がない写真でも高さを保ち、短い一言なら写真の大きさが1枚ごとに変わらないようにする */}
+      <div className="moments__foot" data-long={isLongCaption(current.caption)}>
         {(current.label || current.caption) && currentLoad === "ready" && (
           <div className="moments__words" key={current.id}>
             {current.label && <p className="moments__label">{current.label}</p>}

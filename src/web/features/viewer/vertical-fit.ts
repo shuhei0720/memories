@@ -19,3 +19,12 @@ export function verticalFit(text: string, rule: VerticalRule): VerticalFit {
   if (columns(text, rule.medium) <= rule.maxColumns) return "medium";
   return "horizontal";
 }
+
+/**
+ * 縦書きの1列の長さ（字数）。いちばん長い行の字数を、1列に入る字数で頭打ちにする。
+ * 列の長さを字数から確定させるために使う（中身の大きさに任せると、ブラウザによって列の折り返しが変わるため）。
+ */
+export function columnChars(text: string, perColumn: number): number {
+  const longest = Math.max(...text.split("\n").map((line) => Array.from(line).length));
+  return Math.max(1, Math.min(perColumn, longest));
+}

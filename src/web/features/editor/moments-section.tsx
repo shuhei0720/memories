@@ -84,6 +84,7 @@ export function MomentsSection({ content, update, onUploading }: Props) {
       </h2>
       <p className="card__lead">
         上から順に、1枚ずつゆっくり映します。日付や場所と一言を添えられます（{moments.length}/{PAGE_LIMITS.moments}枚）。
+        一言は3行くらいまでがおすすめです。長いと字が小さくなり、画面に収まらないぶんは「…」で省かれます。
       </p>
 
       <ol className="moment-list">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verticalFit } from "../../../../../src/web/features/viewer/vertical-fit";
+import { columnChars, verticalFit } from "../../../../../src/web/features/viewer/vertical-fit";
 
 /** 大きい字なら1列に6字、中くらいの字なら10字まで入り、2列までなら縦書きにする、という決まりで確かめる。 */
 const RULE = { large: 6, medium: 10, maxColumns: 2 };
@@ -36,5 +36,28 @@ describe("縦書きの組み方", () => {
 
   it("空の文は、大きい字の縦書きとして扱う", () => {
     expect(verticalFit("", RULE)).toBe("large");
+  });
+});
+
+describe("縦書きの1列の長さ（字数）", () => {
+  it("短い文は、その字数ぶんだけの長さにする（まわりの余白を広げないため）", () => {
+    expect(columnChars("はなこ", 6)).toBe(3);
+  });
+
+  it("1列に入る字数より長い文は、1列に入る字数で折り返す", () => {
+    expect(columnChars("あ".repeat(6), 6)).toBe(6);
+    expect(columnChars("あ".repeat(7), 6)).toBe(6);
+  });
+
+  it("改行があるときは、いちばん長い行で決める", () => {
+    expect(columnChars("あい\nうえおか\nき", 6)).toBe(4);
+  });
+
+  it("符号が2つ分の字も1字として数える", () => {
+    expect(columnChars("𠮷𠮷", 6)).toBe(2);
+  });
+
+  it("空の文でも、1字ぶんの長さは保つ", () => {
+    expect(columnChars("", 6)).toBe(1);
   });
 });

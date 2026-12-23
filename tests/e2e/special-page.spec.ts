@@ -102,6 +102,43 @@ test.describe("特設ページを作って見せる", () => {
     await expect(page.getByRole("heading", { name: "テストの問いかけ？" })).toBeVisible({ timeout: 10_000 });
   });
 
+  test("一言が長く改行が多い写真でも、写真は小さくなりすぎず、一言は画面の中に収まる", async ({ page }) => {
+    await setUpOwner(page);
+    await addPhotos(page, 1);
+    // 上限（140字）に近い長さを、短い行に分けて入れる
+    await page.getByTestId("moment-item").first().getByLabel("一言").fill("あいうえおかきくけ\n".repeat(13));
+    await fillStory(page, { letter: false });
+    await waitSaved(page);
+    // ブラウザの上下の帯で、見える高さが狭いスマホを想定する
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+
+    const print = page.locator('.moment[data-active="true"] .moment__print');
+    await expect(print).toBeVisible();
+    const viewport = page.viewportSize();
+    const printBox = await print.boundingBox();
+    const footBox = await page.locator(".moments__foot").boundingBox();
+    expect(printBox?.height ?? 0).toBeGreaterThan((viewport?.height ?? 0) * 0.3);
+    expect((footBox?.y ?? 0) + (footBox?.height ?? 0)).toBeLessThanOrEqual((viewport?.height ?? 0) + 1);
+  });
+
+  test("手紙の画面は、便箋の中だけが動く（ページ全体は画面の高さを超えない）", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    await section(page, "手紙").getByLabel("本文").fill("テストの手紙の段落。\n\n".repeat(30));
+    await waitSaved(page);
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+    await expect(page.getByText("テストの手紙の段落。").first()).toBeVisible();
+
+    const sizes = await page.evaluate(() => ({ page: document.documentElement.scrollHeight, screen: window.innerHeight }));
+    expect(sizes.page).toBeLessThanOrEqual(sizes.screen);
+    // 便箋を最後まで送ると「つぎへ」が画面の中に出て、押せる
+    await page.getByRole("button", { name: "つぎへ" }).click();
+    await expect(page.getByRole("heading", { name: "テストの問いかけ？" })).toBeVisible();
+  });
+
   test("読み込めない写真があっても、その写真を飛ばして最後まで進む", async ({ page, appUrl }) => {
     await setUpOwner(page);
     await fillStory(page, { letter: false });

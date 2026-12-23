@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Scene } from "../../../shared/page/scenes";
-import { verticalFit, type VerticalRule } from "./vertical-fit";
+import { columnChars, verticalFit, type VerticalRule } from "./vertical-fit";
 
 type Props = {
   opening: Extract<Scene, { kind: "opening" }> | null;
@@ -19,13 +19,13 @@ const NAME_RULE: VerticalRule = { large: 6, medium: 10, maxColumns: 2 };
 export function OpeningScene({ opening, hasBgm, onStart }: Props) {
   const name = opening?.recipientName ?? "";
   const fit = verticalFit(name, NAME_RULE);
-  const perColumn = { "--chars": fit === "medium" ? NAME_RULE.medium : NAME_RULE.large } as CSSProperties;
+  const column = { "--chars": columnChars(name, fit === "medium" ? NAME_RULE.medium : NAME_RULE.large) } as CSSProperties;
 
   return (
     <div className="sheet opening">
       <div className="opening__address">
         {name && (
-          <h1 className="opening__name" data-fit={fit} style={perColumn}>
+          <h1 className="opening__name" data-fit={fit} style={column}>
             {name}
             <span>へ</span>
           </h1>

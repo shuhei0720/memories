@@ -35,6 +35,8 @@
   position: relative;
   min-height: 100dvh;
   display: grid;
+  /* 列は画面の幅に固定する（空白のない長い半角文字で、紙ごと画面の外へ広がらないように） */
+  grid-template-columns: minmax(0, 1fr);
   padding: calc(var(--gap) + env(safe-area-inset-top) + var(--top-inset, 0px)) var(--gap)
     calc(var(--gap) + env(safe-area-inset-bottom));
   animation: scene-in 0.9s var(--ease-out) both;
@@ -52,7 +54,8 @@
 .ink-button {
   appearance: none;
   min-height: 52px;
-  padding: 0 30px;
+  /* 上下の余白は、文言が2行に折り返したときのため */
+  padding: 10px 30px;
   border: 1px solid var(--ink);
   border-radius: var(--radius-s);
   background: var(--ink);
@@ -61,6 +64,7 @@
   font-size: 1rem;
   letter-spacing: 0.22em;
   text-indent: 0.22em;
+  overflow-wrap: anywhere;
   transition: opacity 0.2s;
 }
 
@@ -160,6 +164,7 @@
   color: var(--ink-soft);
   font-size: 0.85rem;
   line-height: 1.8;
+  overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -232,7 +237,10 @@
   display: grid;
   place-items: center;
   border: 0;
-  background: transparent;
+  border-radius: var(--radius-s);
+  /* 紙の小さな札にする（下を流れる文字と重なっても読めるように） */
+  background: var(--sheet);
+  box-shadow: var(--sheet-edge);
   color: var(--ink-soft);
 }
 
@@ -259,9 +267,8 @@
 .opening__name {
   margin: 0;
   writing-mode: vertical-rl;
-  /* 列の長さは、字数ぶん（上限つき）に決める。まわりに押されて縮むと、列が増えて紙からはみ出すため */
-  height: max-content;
-  max-height: calc(var(--chars) * 1.22em + 1.6em);
+  /* 列の長さは、字数から決める（まわりに押されて縮むと、列が増えて紙からはみ出すため）。1.6em は「へ」のぶん */
+  height: calc(var(--chars) * 1.22em + 1.6em);
   /* 背の低い画面では、字を小さくして1画面に収める（1行目は、dvh を知らないブラウザ向け） */
   font-size: clamp(2rem, 9.5vw, 2.5rem);
   font-size: min(clamp(2rem, 9.5vw, 2.5rem), 5.2dvh);
@@ -279,7 +286,6 @@
 .opening__name[data-fit="horizontal"] {
   writing-mode: horizontal-tb;
   height: auto;
-  max-height: none;
   font-size: 1.3rem;
   letter-spacing: 0.1em;
   line-height: 1.8;
@@ -356,7 +362,8 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* 写真の場所は、一言がどれだけ長くても画面の高さの4割を下回らない */
+  grid-template-rows: auto minmax(40dvh, 1fr) auto;
   background: var(--desk);
   /* 押している間の一時停止を確実に受け取るため、ブラウザ側のスクロールや拡大の判定に渡さない */
   touch-action: none;
@@ -472,7 +479,33 @@
   grid-area: 3 / 1;
   min-height: 9.2rem;
   padding: 14px var(--side) calc(26px + env(safe-area-inset-bottom));
+  overflow: hidden;
   pointer-events: none;
+}
+
+/* 長い一言は小さい字で組み、行数にも上限を置く（写真の場所を残し、画面の下へはみ出さないように） */
+.moments__foot[data-long="true"] {
+  padding-top: 10px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+.moments__foot[data-long="true"] .moments__label {
+  margin-bottom: 0.25rem;
+}
+
+.moments__foot[data-long="true"] .moments__caption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  overflow: hidden;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+@media (max-height: 620px) {
+  .moments__foot[data-long="true"] .moments__caption {
+    -webkit-line-clamp: 6;
+  }
 }
 
 .moments__words {
@@ -506,19 +539,23 @@
 
 /* 手紙。罫線のある便箋 */
 .letter {
-  height: 100dvh;
+  /* 場面の余白の外に置き、この中だけを縦に送る（ページ全体は動かさない） */
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: calc(var(--gap) + env(safe-area-inset-top) + var(--top-inset, 0px)) var(--gap)
-    calc(28px + env(safe-area-inset-bottom));
+  padding: calc(var(--gap) + env(safe-area-inset-top) + var(--top-inset, 0px)) var(--gap) 0;
 
   /* 罫線の間隔。文字の行の高さと同じにして、文字が罫線の上に乗るようにする */
   --pitch: 2.3rem;
 }
 
+/* 短い手紙でも、便箋は画面の下の「つぎへ」の手前まで伸ばす。長い手紙は、便箋ごと縦に送る */
 .letter__paper {
+  flex: 1 0 auto;
   margin: 0 auto;
-  min-height: calc(100dvh - 9rem);
   padding: calc(var(--pitch) * 2) 26px var(--pitch);
   /* 罫線は左右の余白の内側にだけ引く（紙の白は、紙のふちまで塗る） */
   background-image:
@@ -559,8 +596,9 @@
 }
 
 .letter__next {
+  flex: none;
   width: min(100%, 30rem);
-  margin: 22px auto 0;
+  margin: 22px auto calc(28px + env(safe-area-inset-bottom));
   text-align: right;
 }
 
@@ -588,8 +626,8 @@
   place-self: center;
   margin: 0;
   writing-mode: vertical-rl;
-  height: max-content;
-  max-height: calc(var(--chars) * 1.18em + 1em);
+  /* 列の長さは、字数から決める。1em は、行頭に置けない句読点を前の列に収めるための余り */
+  height: calc(var(--chars) * 1.18em + 1em);
   font-size: clamp(1.7rem, 8vw, 2.1rem);
   font-size: min(clamp(1.7rem, 8vw, 2.1rem), 4.7dvh);
   font-weight: 600;
@@ -609,7 +647,6 @@
   place-self: center start;
   writing-mode: horizontal-tb;
   height: auto;
-  max-height: none;
   font-size: 1.3rem;
   letter-spacing: 0.08em;
   line-height: 2;
