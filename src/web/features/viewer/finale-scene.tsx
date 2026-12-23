@@ -13,20 +13,24 @@ type Props = {
   celebrating: boolean;
 };
 
-/** 結び。答えた直後は紙吹雪の演出を重ね、答えと日時を表示する。 */
+/** 結び。答えた直後は紙吹雪の演出を重ね、答えと、答えた日時の日付印を表示する。 */
 export function FinaleScene({ title, message, answer, delivery, celebrating }: Props) {
+  const [date, time] = answer ? formatDateTime(answer.answeredAt).split(" ") : [];
   return (
-    <div className="finale">
+    <div className="sheet finale">
       {celebrating && <CelebrationCanvas />}
       <div className="finale__body">
         {title && <h1 className="finale__title">{title}</h1>}
         {message && <p className="finale__message">{message}</p>}
         {answer && (
           <>
-            <div className="ornament" aria-hidden="true" />
             <p className="finale__record" data-testid="finale-record" data-delivery={delivery}>
               <span className="finale__answer">「{answer.label}」</span>
-              <time dateTime={answer.answeredAt}>{formatDateTime(answer.answeredAt)}</time>
+              {date && time && (
+                <time className="stamp" dateTime={answer.answeredAt}>
+                  <span className="stamp__date">{date}</span> <span className="stamp__time">{time}</span>
+                </time>
+              )}
             </p>
             {delivery === "waiting" && (
               <p className="finale__note" role="status">

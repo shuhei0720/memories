@@ -1,35 +1,32 @@
-/* デザイントークン。色・書体・余白はここだけで定義する。 */
+/* デザイントークン。色・書体・角の丸みはここだけで定義する。 */
 :root {
-  /* 閲覧ページ（夜と灯り） */
-  --night-900: #0b0911;
-  --night-800: #120e1b;
-  --night-700: #1b1526;
-  --night-600: #2a2136;
-  --ivory: #f6efe4;
-  --ivory-dim: #cfc4bb;
-  --mist: #9a8fa3;
-  --gold: #e6c58a;
-  --gold-deep: #c9a15c;
-  --rose: #e9a7ae;
+  /*
+   * 机の上に、封筒・写真のプリント・便箋を置いていく見立てで組む。
+   * 色は「机」「紙」「インク」「罫」と、日付印の朱だけ。光らせない・ぼかさない・丸めない。
+   */
+  --desk: #dfe4e5;
+  --sheet: #fbfbf8;
+  --ink: #1c2530;
+  --ink-soft: #5c6772;
+  --rule: #c2ccd3;
+  --stamp: #b5382b;
 
-  /* 編集画面（紙） */
-  --paper: #faf7f2;
-  --paper-raised: #ffffff;
-  --ink: #2b2530;
-  --ink-soft: #6b6272;
-  --line: #e6dfd6;
-  --accent: #a9782f;
-  --accent-strong: #8b5f1f;
-  --danger: #b4443c;
-  --ok: #3f7d58;
+  /* 編集画面も、同じ机と紙とインクで組む */
+  --paper: var(--desk);
+  --paper-raised: var(--sheet);
+  --line: var(--rule);
+  --accent: var(--ink);
+  --accent-strong: #0d131a;
+  --danger: var(--stamp);
+  --ok: #2f6b4f;
 
   --font-mincho: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
-  --font-latin: "Cormorant Garamond", "Shippori Mincho", "Hiragino Mincho ProN", serif;
   --font-ui: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Segoe UI", sans-serif;
 
-  --radius-s: 8px;
-  --radius-m: 14px;
-  --radius-pill: 999px;
+  --radius-s: 2px;
+  --radius-m: 3px;
+  /* 机に置いた紙の、ごく薄い影 */
+  --sheet-edge: 0 0 0 1px rgb(28 37 48 / 0.05), 0 1px 3px rgb(28 37 48 / 0.1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }

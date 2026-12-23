@@ -72,7 +72,7 @@ test.describe("閲覧中に電波が切れたとき", () => {
     // 電波が戻ってから開き直すと、何も操作しなくても控えから送られる
     await device.setOffline(false);
     await viewer.goto(path);
-    await expect(viewer.getByRole("button", { name: "タップしてはじめる" })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "はじめる", exact: true })).toBeVisible();
 
     await expect
       .poll(async () => (await (await page.request.get("/api/answer")).json()).answer?.label ?? null, { timeout: 20_000 })
@@ -201,7 +201,7 @@ test.describe("画面のファイルが届かないとき", () => {
 
     await viewer.unroute(/\/assets\/viewer-screen-[^/]+\.js$/);
     await viewer.getByRole("button", { name: "もう一度読み込む" }).click();
-    await expect(viewer.getByRole("button", { name: "タップしてはじめる" })).toBeVisible({ timeout: 15_000 });
+    await expect(viewer.getByRole("button", { name: "はじめる", exact: true })).toBeVisible({ timeout: 15_000 });
     await device.close();
   });
 });

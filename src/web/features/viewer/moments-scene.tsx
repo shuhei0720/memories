@@ -115,7 +115,10 @@ export function MomentsScene({ moments, onDone }: Props) {
         const reload = reloads[position] ?? 0;
         // 取り直すときは、失敗した取得の結果が使い回されないようにアドレスを変える
         const url = reload === 0 ? mediaUrl(moment.mediaId) : `${mediaUrl(moment.mediaId)}?retry=${reload}`;
-        const style = { "--duration": `${momentDurationMs(moment.caption) + CROSSFADE_MS}ms` } as CSSProperties;
+        const style = {
+          "--duration": `${momentDurationMs(moment.caption) + CROSSFADE_MS}ms`,
+          "--ratio": moment.width / moment.height,
+        } as CSSProperties;
         return (
           <div
             key={moment.id}
@@ -124,24 +127,26 @@ export function MomentsScene({ moments, onDone }: Props) {
             data-drift={position % 4}
             style={style}
           >
-            <div className="moment__backdrop" style={{ backgroundImage: `url("${url}")` }} />
-            <img
-              key={reload}
-              className="moment__photo"
-              src={url}
-              alt=""
-              width={moment.width}
-              height={moment.height}
-              draggable={false}
-              decoding="async"
-              onLoad={() => dispatch({ type: "loaded", index: position })}
-              onError={() => reloadLater(position)}
-            />
+            {/* 白いふちのついた、写真のプリント */}
+            <div className="moment__print">
+              <div className="moment__crop">
+                <img
+                  key={reload}
+                  className="moment__photo"
+                  src={url}
+                  alt=""
+                  width={moment.width}
+                  height={moment.height}
+                  draggable={false}
+                  decoding="async"
+                  onLoad={() => dispatch({ type: "loaded", index: position })}
+                  onError={() => reloadLater(position)}
+                />
+              </div>
+            </div>
           </div>
         );
       })}
-
-      <div className="moments__shade" aria-hidden="true" />
 
       <ol className="moments__progress" aria-hidden="true">
         {moments.map((moment, position) => {
@@ -161,12 +166,15 @@ export function MomentsScene({ moments, onDone }: Props) {
         </p>
       )}
 
-      {(current.label || current.caption) && currentLoad === "ready" && (
-        <div className="moments__words" key={current.id}>
-          {current.label && <p className="moments__label">{current.label}</p>}
-          {current.caption && <p className="moments__caption">{current.caption}</p>}
-        </div>
-      )}
+      {/* 写真の下の余白。言葉がない写真でも高さを保ち、写真の大きさが1枚ごとに変わらないようにする */}
+      <div className="moments__foot">
+        {(current.label || current.caption) && currentLoad === "ready" && (
+          <div className="moments__words" key={current.id}>
+            {current.label && <p className="moments__label">{current.label}</p>}
+            {current.caption && <p className="moments__caption">{current.caption}</p>}
+          </div>
+        )}
+      </div>
 
       <p className="visually-hidden" aria-live="polite">
         {index + 1} / {moments.length}

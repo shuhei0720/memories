@@ -23,10 +23,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: rgb(250 247 242 / 0.94);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .editor__title {
@@ -118,7 +116,7 @@
   height: 26px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
   font-family: var(--font-ui);
   font-size: 0.8rem;
   font-weight: 600;
@@ -177,7 +175,7 @@
   font-size: 1rem;
   line-height: 1.6;
   color: var(--ink);
-  background: #fff;
+  background: var(--paper-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
 }
@@ -207,7 +205,7 @@
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
   font-size: 0.92rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -227,7 +225,7 @@
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
 }
 
 .button--primary:active {
@@ -235,20 +233,20 @@
 }
 
 .button--quiet {
-  background: #fff;
+  background: var(--paper-raised);
   border-color: var(--line);
   color: var(--ink);
 }
 
 .button--quiet-danger {
-  background: #fff;
+  background: var(--paper-raised);
   border-color: var(--line);
   color: var(--danger);
 }
 
 .button--danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--paper-raised);
 }
 
 .button-row,
@@ -307,7 +305,7 @@
   align-items: center;
   min-height: 28px;
   padding: 0 12px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
   font-size: 0.78rem;
   font-weight: 600;
   background: #efeae3;
@@ -368,9 +366,9 @@
   left: 4px;
   min-width: 22px;
   padding: 1px 6px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
   background: rgb(0 0 0 / 0.6);
-  color: #fff;
+  color: var(--paper-raised);
   font-size: 0.72rem;
   font-weight: 600;
   text-align: center;
@@ -427,7 +425,7 @@
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
-  background: #fff;
+  background: var(--paper-raised);
 }
 
 .qr {

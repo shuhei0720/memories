@@ -115,7 +115,7 @@ export async function unlock(page: Page, passphrase: string): Promise<void> {
 }
 
 export async function startViewing(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "タップしてはじめる" }).click();
+  await page.getByRole("button", { name: "はじめる", exact: true }).click();
 }
 
 /** 写真のムービーを、右側のタップで count 枚ぶん送る。 */

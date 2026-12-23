@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import type { ViewContent } from "../../../shared/viewing/viewing-api";
 import { ApiError } from "../../lib/api/http";
 import { BootIndicator } from "../../lib/boot-indicator";
-import { AmbientCanvas } from "./ambient-canvas";
 import { Gate } from "./gate";
 import NotFoundScreen from "./not-found-screen";
 import { Stage } from "./stage";
-import { useNightChrome } from "./use-night-chrome";
 import { getViewContent, openView } from "./viewer-api";
 
 type State =
@@ -27,7 +25,6 @@ function wantsPreview(): boolean {
 export default function ViewerScreen({ slug }: { slug: string }) {
   const [state, setState] = useState<State>({ phase: "loading" });
   const [attempt, setAttempt] = useState(0);
-  useNightChrome();
 
   useEffect(() => {
     let cancelled = false;
@@ -59,14 +56,15 @@ export default function ViewerScreen({ slug }: { slug: string }) {
 
   if (state.phase === "failed") {
     return (
-      <main className="viewer viewer--center">
-        <AmbientCanvas />
-        <div className="notice">
-          <h1 className="notice__title">読み込めませんでした</h1>
-          <p className="notice__text">通信環境を確認して、もう一度お試しください。</p>
-          <button type="button" className="pill-button" onClick={retry}>
-            もう一度読み込む
-          </button>
+      <main className="viewer">
+        <div className="scene">
+          <div className="notice">
+            <h1 className="notice__title">読み込めませんでした</h1>
+            <p className="notice__text">通信環境を確認して、もう一度お試しください。</p>
+            <button type="button" className="ink-button" onClick={retry}>
+              もう一度読み込む
+            </button>
+          </div>
         </div>
       </main>
     );
@@ -74,16 +72,16 @@ export default function ViewerScreen({ slug }: { slug: string }) {
 
   if (state.phase === "locked") {
     return (
-      <main className="viewer viewer--center">
-        <AmbientCanvas />
-        <Gate slug={slug} hint={state.hint} onUnlocked={retry} />
+      <main className="viewer">
+        <div className="scene">
+          <Gate slug={slug} hint={state.hint} onUnlocked={retry} />
+        </div>
       </main>
     );
   }
 
   return (
     <main className="viewer">
-      <AmbientCanvas />
       <Stage view={state.view} preview={state.preview} />
     </main>
   );

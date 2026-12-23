@@ -49,30 +49,24 @@ img {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  background: var(--night-900);
-  color: var(--mist);
-  font-family: var(--font-mincho);
-  letter-spacing: 0.2em;
-  font-size: 0.85rem;
+  background: var(--desk);
 }
 
 .boot__dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--gold);
-  animation: boot-pulse 1.6s var(--ease-in-out) infinite;
+  background: var(--ink-soft);
+  animation: boot-pulse 1.4s var(--ease-in-out) infinite;
 }
 
 @keyframes boot-pulse {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.8);
+    opacity: 0.2;
   }
   50% {
-    opacity: 1;
-    transform: scale(1.4);
+    opacity: 0.9;
   }
 }
 
@@ -90,13 +84,12 @@ img {
 .fallback {
   min-height: 100dvh;
   display: grid;
-  place-content: center;
-  justify-items: center;
+  align-content: center;
+  justify-items: start;
   gap: 1.5rem;
-  padding: 2rem;
-  background: var(--night-900);
-  color: var(--ivory);
-  text-align: center;
+  padding: 2rem 28px;
+  background: var(--desk);
+  color: var(--ink);
   line-height: 1.9;
 }
 
@@ -108,11 +101,11 @@ img {
 
 .fallback__button {
   min-height: 48px;
-  padding: 0 2rem;
-  border: 1px solid var(--gold);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--gold);
+  padding: 0 1.8rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--sheet);
   font-size: 0.95rem;
   letter-spacing: 0.1em;
 }

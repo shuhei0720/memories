@@ -20,7 +20,7 @@ export function OpeningSection({ content, update }: Props) {
         value={content.recipientName}
         maxLength={PAGE_LIMITS.recipientName}
         placeholder="相手の名前"
-        hint="「Dear ○○ へ」と表示されます。"
+        hint="封筒の宛名のように、縦書きで大きく「○○ へ」と表示されます。"
         onChange={(recipientName) => update((current) => ({ ...current, recipientName }))}
       />
       <TextField

@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 const PIECE_COUNT = 90;
 const DURATION_MS = 9000;
 const MAX_PIXEL_RATIO = 2;
-const COLORS = ["#e6c58a", "#f6e7c4", "#f4b8b0", "#fff7e8", "#d9a441"];
+/** 色紙を切ったような、にごりのない4色（白い紙の上で見える色だけ）。 */
+const COLORS = ["#b5382b", "#e9b3a6", "#d8a72f", "#7397ab"];
 
 type Piece = {
   x: number;
@@ -31,11 +32,11 @@ function createPiece(width: number, height: number): Piece {
     phase: Math.random() * Math.PI * 2,
     spin: (Math.random() - 0.5) * 5,
     angle: Math.random() * Math.PI * 2,
-    color: COLORS[Math.floor(Math.random() * COLORS.length)] ?? "#e6c58a",
+    color: COLORS[Math.floor(Math.random() * COLORS.length)] ?? "#b5382b",
   };
 }
 
-/** 答えた直後に一度だけ降る、花びらのような紙吹雪。動きを減らす設定のときは出さない。 */
+/** 答えた直後に一度だけ降る、色紙を切ったような紙吹雪。動きを減らす設定のときは出さない。 */
 export function CelebrationCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -73,9 +74,7 @@ export function CelebrationCanvas() {
         context.rotate(piece.angle);
         context.globalAlpha = fade * 0.9;
         context.fillStyle = piece.color;
-        context.beginPath();
-        context.ellipse(0, 0, piece.width / 2, piece.height / 2, 0, 0, Math.PI * 2);
-        context.fill();
+        context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height);
         context.restore();
       }
       if (age < DURATION_MS) frame = requestAnimationFrame(tick);

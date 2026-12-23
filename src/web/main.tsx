@@ -1,7 +1,5 @@
 import "@fontsource/shippori-mincho/400.css";
 import "@fontsource/shippori-mincho/600.css";
-import "@fontsource/cormorant-garamond/latin-400-italic.css";
-import "@fontsource/cormorant-garamond/latin-500.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 

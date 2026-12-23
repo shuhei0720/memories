@@ -44,34 +44,41 @@ export function Gate({ slug, hint, onUnlocked }: Props) {
   };
 
   return (
-    <form className="gate" onSubmit={submit}>
-      <p className="gate__latin">For You</p>
-      <div className="ornament" aria-hidden="true" />
-      <label className="gate__label" htmlFor="gate-passphrase">
-        ふたりの合言葉
-      </label>
-      {hint && <p className="gate__hint">ヒント：{hint}</p>}
-      <input
-        id="gate-passphrase"
-        className="gate__input"
-        type="text"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        maxLength={PAGE_LIMITS.passphrase * 2}
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        enterKeyHint="go"
-      />
-      {error && (
-        <p className="gate__error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" className="pill-button" disabled={busy}>
-        {busy ? "確認しています…" : "ひらく"}
-      </button>
+    <form className="sheet gate" onSubmit={submit}>
+      {/* 封をした封筒の裏。ふたの折り目と、封じ目の「〆」 */}
+      <div className="gate__flap" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polyline points="0,0 50,100 100,0" />
+        </svg>
+        <span className="gate__seal">〆</span>
+      </div>
+      <div className="gate__form">
+        <label className="gate__label" htmlFor="gate-passphrase">
+          ふたりの合言葉
+        </label>
+        {hint && <p className="gate__hint">ヒント：{hint}</p>}
+        <input
+          id="gate-passphrase"
+          className="gate__input"
+          type="text"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          maxLength={PAGE_LIMITS.passphrase * 2}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+        />
+        {error && (
+          <p className="gate__error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="ink-button" disabled={busy}>
+          {busy ? "確認しています…" : "ひらく"}
+        </button>
+      </div>
     </form>
   );
 }

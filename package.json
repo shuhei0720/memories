@@ -21,7 +21,6 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
-    "@fontsource/cormorant-garamond": "5.3.1",
     "@fontsource/shippori-mincho": "5.3.1",
     "hono": "5.0.5",
     "react": "19.3.1",

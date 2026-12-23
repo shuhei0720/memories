@@ -65,10 +65,12 @@ export function Stage({ view, preview }: Props) {
 
   if (scenes.length === 0) {
     return (
-      <div className="viewer--center stage">
-        <div className="notice">
-          <h1 className="notice__title">準備中です</h1>
-          <p className="notice__text">もうすこしだけ、お待ちください。</p>
+      <div className="stage">
+        <div className="scene">
+          <div className="notice">
+            <h1 className="notice__title">準備中です</h1>
+            <p className="notice__text">もうすこしだけ、お待ちください。</p>
+          </div>
         </div>
       </div>
     );
@@ -87,6 +89,7 @@ export function Stage({ view, preview }: Props) {
       className="stage"
       data-step={stepKey(step)}
       data-bgm={bgm.playing ? "playing" : "stopped"}
+      data-preview={preview}
       onPointerUpCapture={resumeBgm}
       onClickCapture={resumeBgm}
     >
