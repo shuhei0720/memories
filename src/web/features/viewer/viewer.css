@@ -573,11 +573,34 @@
   background-clip: content-box, border-box;
 }
 
+/* 字と「つぎへ」は、順番が来るまで隠しておく（場所は取っておき、あとから現れても文面が動かないように）。
+   段落と署名も、書きはじめるまでは隠れている扱いにする */
 .letter__paragraph,
 .letter__signature,
+.letter__char,
 .letter__next {
-  animation: appear 1.3s var(--ease-out) both;
-  animation-delay: calc(0.5s + var(--i, 0) * 0.55s);
+  visibility: hidden;
+}
+
+.letter__paragraph[data-shown="true"],
+.letter__signature[data-shown="true"] {
+  visibility: visible;
+}
+
+/* 字は、インクがにじむように現れる。終わったあとに残る効果を持たせない（字の数だけ、描画の負担を増やさないため） */
+.letter__char[data-shown="true"] {
+  visibility: visible;
+  animation: ink 0.7s var(--ease-out);
+}
+
+/* 読む人が自分で送って出した字は、にじませずにそのまま出す（一度にたくさんの字を動かさない） */
+.letter__char[data-still="true"] {
+  animation: none;
+}
+
+.letter__next[data-shown="true"] {
+  visibility: visible;
+  animation: appear 1.6s var(--ease-out) both;
 }
 
 .letter__paragraph {
@@ -784,6 +807,12 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes ink {
+  from {
+    opacity: 0;
   }
 }
 

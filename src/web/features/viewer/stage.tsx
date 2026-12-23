@@ -11,6 +11,7 @@ import { nextStep, type Step } from "./stage-flow";
 import { useAnswer } from "./use-answer";
 import { useBgm } from "./use-bgm";
 import { usePrefetchImages } from "./use-prefetch-images";
+import { useWakeLock } from "./use-wake-lock";
 
 type Props = { view: ViewContent; preview: boolean };
 
@@ -40,6 +41,7 @@ export function Stage({ view, preview }: Props) {
   const { answer, delivery, choose } = useAnswer(view, preview);
   const [celebrating, setCelebrating] = useState(false);
   const bgm = useBgm(content.bgmMediaId);
+  const keepAwake = useWakeLock();
 
   // はじまりの画面の間に最初の数枚を取り寄せ、写真の出だしで待たせない
   const firstPhotos = useMemo(
@@ -78,8 +80,10 @@ export function Stage({ view, preview }: Props) {
 
   const current = step.at === "scene" ? middle[step.index] : undefined;
 
-  // BGMが止まっていたら（読み込みの失敗・着信などの中断のあと）、次のタップで流し直す。音のボタンは自分で扱う
+  // BGMが止まっていたら（読み込みの失敗・着信などの中断のあと）、次のタップで流し直す。音のボタンは自分で扱う。
+  // 画面が自動で消えないようにする指定も、外れていればタップのたびに取り直す
   const resumeBgm = (event: SyntheticEvent) => {
+    keepAwake();
     if (event.target instanceof Element && event.target.closest(".stage__mute")) return;
     bgm.resume();
   };

@@ -62,9 +62,10 @@ test.describe("特設ページを作って見せる", () => {
     await expect(moments).toHaveAttribute("data-index", "0");
     await tapForward(viewer, 2);
 
+    // 手紙は段落が順に現れ、署名のあとに「つぎへ」が出る
     await expect(viewer.getByText("テストの手紙の一段落目。")).toBeVisible();
-    await expect(viewer.getByText("テスト署名")).toBeVisible();
-    await viewer.getByRole("button", { name: "つぎへ" }).click();
+    await expect(viewer.getByText("テスト署名")).toBeVisible({ timeout: 15_000 });
+    await viewer.getByRole("button", { name: "つぎへ" }).click({ timeout: 15_000 });
 
     await expect(viewer.getByRole("heading", { name: "テストの問いかけ？" })).toBeVisible();
     await answerQuestion(viewer, "はい");
@@ -134,9 +135,196 @@ test.describe("特設ページを作って見せる", () => {
 
     const sizes = await page.evaluate(() => ({ page: document.documentElement.scrollHeight, screen: window.innerHeight }));
     expect(sizes.page).toBeLessThanOrEqual(sizes.screen);
-    // 便箋を最後まで送ると「つぎへ」が画面の中に出て、押せる
+  });
+
+  test("手紙は段落が順にゆっくり現れ、画面の下に切れる段落は自動で送られて見える", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    const paragraphs = Array.from({ length: 10 }, (_, index) => `テストの手紙の段落その${index + 1}。`);
+    await section(page, "手紙").getByLabel("本文").fill(paragraphs.join("\n\n"));
+    await waitSaved(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+
+    await expect(page.getByText("テストの手紙の段落その1。")).toBeVisible();
+    // いちどに全部は出さない
+    await expect(page.getByText("テストの手紙の段落その4。")).toBeHidden();
+    await expect(page.getByRole("button", { name: "つぎへ" })).toBeHidden();
+    // はじめは画面の下に切れている段落も、現れるときには画面の中に送られている
+    const late = page.getByText("テストの手紙の段落その9。");
+    await expect(late).not.toBeInViewport();
+    await expect(late).toBeVisible({ timeout: 30_000 });
+    await expect(late).toBeInViewport({ ratio: 1 });
+    // 最後に「つぎへ」が出て、画面の中にある
+    const next = page.getByRole("button", { name: "つぎへ" });
+    await expect(next).toBeVisible({ timeout: 15_000 });
+    await expect(next).toBeInViewport({ ratio: 1 });
+  });
+
+  test("手紙を自分で下へ送ると、画面に入ったところはすぐに現れ、最後まで送れば「つぎへ」を押せる（待たずに先へ進める）", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    await section(page, "手紙").getByLabel("本文").fill("テストの手紙の段落。\n\n".repeat(29) + "テストの手紙の最後の段落。");
+    await waitSaved(page);
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+    await expect(page.getByText("テストの手紙の段落。").first()).toBeVisible();
+    const last = page.getByText("テストの手紙の最後の段落。");
+    await expect(last).toBeHidden();
+
+    // 手紙をタップしただけでは、先は出ない（写真を送るタップの勢いで、文面が一度に出てしまわないように）
+    await page.locator(".letter").click({ position: { x: 120, y: 300 } });
+    await expect(last).toBeHidden();
+
+    // すこし動かしただけでも、先は出ない（画面の中にある、まだ順番の来ていない段落で確かめる）
+    const letter = page.locator(".letter");
+    const waiting = page.getByText("テストの手紙の段落。").nth(7);
+    await expect(waiting).toBeInViewport();
+    await letter.hover();
+    await page.mouse.wheel(0, 10);
+    await expect.poll(() => letter.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(waiting).toBeHidden();
+
+    // 自分で下へ送ると、画面に入ったところまでは、順番を待たずに出る
+    await page.mouse.wheel(0, 120);
+    await expect(waiting).toBeVisible({ timeout: 3_000 });
+    await expect(last).toBeHidden();
+
+    // 下まで送ると、最後の段落も「つぎへ」も、順番を待たずに出る
+    await page.mouse.wheel(0, 20_000);
+    await expect(last).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByRole("button", { name: "つぎへ" })).toBeVisible({ timeout: 2_000 });
     await page.getByRole("button", { name: "つぎへ" }).click();
     await expect(page.getByRole("heading", { name: "テストの問いかけ？" })).toBeVisible();
+  });
+
+  test("指で触れている間は送らず、次も出さずに待つ。指を離すと、切れていたところが画面の中に送られ、続きが現れる", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    const paragraphs = Array.from({ length: 12 }, (_, index) => `テストの手紙の段落その${index + 1}。`);
+    await section(page, "手紙").getByLabel("本文").fill(paragraphs.join("\n\n"));
+    await waitSaved(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+    await expect(page.getByText("テストの手紙の段落その1。")).toBeVisible();
+
+    const touch = (type: string) =>
+      page.locator(".letter").evaluate((element, name) => {
+        element.dispatchEvent(new Event(name, { bubbles: true }));
+      }, type);
+    const pieces = page.locator(".letter__char");
+    const shown = page.locator('.letter__char[data-shown="true"]');
+
+    // 指を置いたままにすると、書いているところが下に切れても送らない
+    await touch("touchstart");
+    await expect
+      .poll(() => shown.last().evaluate((element) => element.getBoundingClientRect().bottom > window.innerHeight), {
+        timeout: 30_000,
+      })
+      .toBe(true);
+    const count = await shown.count();
+    const cutOff = pieces.nth(count - 1);
+    const following = pieces.nth(count);
+    // 切れた字が画面に入るまでは、次の字を出さずに待つ（字の間合いは長くても1秒あまり）
+    await expect(expect(following).toBeVisible({ timeout: 5_000 })).rejects.toThrow();
+    await expect(cutOff).not.toBeInViewport({ ratio: 1 });
+
+    // 指を動かして離すと、切れていたところを画面の中へ送り、続きもまた順に現れる
+    await touch("touchmove");
+    await touch("touchend");
+    await expect(cutOff).toBeInViewport({ ratio: 1 });
+    await expect(following).toBeVisible({ timeout: 15_000 });
+    await expect(following).toBeInViewport({ ratio: 1 });
+  });
+
+  test("手紙は1字ずつ現れる（空行を入れずに書いた手紙でも、一度に出ない）", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    const sentences = Array.from({ length: 5 }, (_, index) => `これは空行のない手紙の、${index + 1}番目の文です。`);
+    await section(page, "手紙").getByLabel("本文").fill(sentences.join("\n"));
+    await waitSaved(page);
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+
+    const chars = page.locator(".letter__paragraph .letter__char");
+    const shown = page.locator('.letter__paragraph .letter__char[data-shown="true"]');
+    const total = await chars.count();
+    expect(total).toBeGreaterThan(100);
+    // 書きはじめは、最後の字はまだ出ていない
+    await expect(chars.nth(2)).toBeVisible();
+    await expect(chars.last()).toBeHidden();
+    // 途中まで書けたときも、その先はまだ出ていない（一度に出ていない）
+    await expect(chars.nth(50)).toBeVisible({ timeout: 20_000 });
+    expect(await shown.count()).toBeLessThan(total);
+    await expect(chars.last()).toBeHidden();
+    // 最後まで書き終える
+    await expect(chars.last()).toBeVisible({ timeout: 30_000 });
+    await expect(shown).toHaveCount(total);
+  });
+
+  test("上へ戻して読み返しているあいだは送らずに待ち、下へ戻ると続きを書く。画面が縮んでも、書いているところを追う", async ({ page }) => {
+    await setUpOwner(page);
+    await fillStory(page);
+    const paragraphs = Array.from({ length: 20 }, (_, index) => `テストの手紙の段落その${index + 1}。`);
+    await section(page, "手紙").getByLabel("本文").fill(paragraphs.join("\n\n"));
+    await waitSaved(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+    const letter = page.locator(".letter");
+    const shown = page.locator('.letter__char[data-shown="true"]');
+    const top = () => letter.evaluate((element) => element.scrollTop);
+
+    // 自動で送られるところまで待ってから、上へ戻す
+    await expect.poll(top, { timeout: 30_000 }).toBeGreaterThan(60);
+    await letter.hover();
+    await page.mouse.wheel(0, -600);
+    await expect.poll(top).toBe(0);
+    const before = await shown.count();
+    // 読み返しているあいだは、勝手に送らず、画面の外で書き進めもしない（字の間合いは0.1秒）
+    await expect(expect.poll(top, { timeout: 4_000 }).toBeGreaterThan(0)).rejects.toThrow();
+    const paused = await shown.count();
+    expect(paused - before).toBeLessThanOrEqual(2);
+
+    // 下へ戻ると、続きを書きはじめ、書いているところを追う
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => shown.count(), { timeout: 10_000 }).toBeGreaterThan(paused + 5);
+    await expect(shown.last()).toBeInViewport({ ratio: 1 });
+
+    // 画面が縮んでも（向きを変えたときなど）、止まらずに書いているところを追う
+    await page.setViewportSize({ width: 390, height: 420 });
+    const resized = await shown.count();
+    await expect.poll(() => shown.count(), { timeout: 10_000 }).toBeGreaterThan(resized + 5);
+    await expect(shown.last()).toBeInViewport({ ratio: 1 });
+  });
+
+  test("見ているあいだは、画面が自動で消えないようにしておく（編集画面では指定しない）", async ({ page }) => {
+    // 端末への指定を、記録するだけの代わりに置き換える
+    await page.addInitScript(() => {
+      const asked: string[] = [];
+      Object.defineProperty(window, "wakeLocksAsked", { value: asked });
+      Object.defineProperty(navigator, "wakeLock", {
+        configurable: true,
+        value: {
+          request: (type: string) => {
+            asked.push(type);
+            return Promise.resolve({ released: false, release: () => Promise.resolve() });
+          },
+        },
+      });
+    });
+    const asked = () => page.evaluate(() => (window as unknown as { wakeLocksAsked: string[] }).wakeLocksAsked);
+    await setUpOwner(page);
+    await fillStory(page);
+    await waitSaved(page);
+    expect(await asked()).toEqual([]);
+
+    await page.getByRole("button", { name: "プレビュー" }).click();
+    await startViewing(page);
+    await expect.poll(asked).toEqual(["screen"]);
   });
 
   test("読み込めない写真があっても、その写真を飛ばして最後まで進む", async ({ page, appUrl }) => {
