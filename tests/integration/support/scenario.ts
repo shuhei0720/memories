@@ -97,10 +97,14 @@ export type PreparedPage = {
  * 写真1枚つきの内容を保存したページを用意する。
  * passphrase: 文字列=その合言葉つき / null=合言葉なし。published: 公開するか（既定は公開）。
  */
-export async function preparePage(
-  options: { passphrase?: string | null; published?: boolean; content?: Partial<PageContent> } = {},
-): Promise<PreparedPage> {
-  const owner = await setUpOwner();
+export async function preparePage(options: PageOptions = {}): Promise<PreparedPage> {
+  return preparePageFor(await setUpOwner(), options);
+}
+
+export type PageOptions = { passphrase?: string | null; published?: boolean; content?: Partial<PageContent> };
+
+/** すでにログインしている編集者（管理者でもメンバーでも）のスペースに、同じページを用意する。 */
+export async function preparePageFor(owner: TestClient, options: PageOptions = {}): Promise<PreparedPage> {
   const mediaBytes = sampleJpegBytes();
   const media = await uploadJpeg(owner, mediaBytes);
   const content = sampleContent({ moments: [sampleMoment({ mediaId: media.id })], ...options.content });

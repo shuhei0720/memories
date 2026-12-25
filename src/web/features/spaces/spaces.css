@@ -1,0 +1,58 @@
+/* 招待した人の一覧。カード・ボタン・入力欄の見た目は、編集画面のスタイル（editor.css）のものを使う。 */
+
+.space-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.space-item {
+  display: grid;
+  gap: 10px;
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.space-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.space-item__name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.space-item__date {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.space-item__confirm {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+/* 作ったばかりの招待リンク。閉じると二度と出せないので、ほかの欄より目立たせる */
+.invite-issued {
+  display: grid;
+  gap: 12px;
+  padding: 14px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-s);
+}
+
+.invite-issued__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

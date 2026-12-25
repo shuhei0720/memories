@@ -12,6 +12,8 @@ export default defineConfig({
     proxy: {
       "/api": workerOrigin,
       "/media": workerOrigin,
+      // メンバーのスペース（/m/<ID>/api/…・/m/<ID>/media/…）
+      "^/m/[^/]+/(api|media)/": workerOrigin,
     },
   },
 });

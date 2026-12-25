@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { OTHER_PASSPHRASE, TEST_HINT } from "../support/api-credentials";
-import { sampleContent } from "../support/sample-content";
 import { sampleJpegBytes } from "../support/sample-media";
-import { errorOf, snapshotBucket, TestClient, type SendOptions } from "./support/client";
+import { errorOf, snapshotBucket, TestClient } from "./support/client";
+import { OWNER_ONLY_ROUTES } from "./support/owner-only-routes";
 import { getPage, preparePage, seedAnswer, uploadJpeg, viewerWithToken, type PreparedPage } from "./support/scenario";
 
 /**
  * docs/rules/security.md: 編集者専用のルートは、編集者セッションがなければ必ず拒否する。
- * ルートを足したら、この表にも足すこと。
+ * ルートの一覧は support/owner-only-routes.ts にある（ルートを足したら、そこに足すこと）。
  */
 
 type Scenario = PreparedPage & {
@@ -16,47 +15,6 @@ type Scenario = PreparedPage & {
   spareMediaId: string;
   revision: number;
 };
-
-type OwnerOnlyRoute = {
-  name: string;
-  method: "GET" | "POST" | "PUT" | "DELETE";
-  path: (scenario: Scenario) => string;
-  options?: (scenario: Scenario) => SendOptions;
-};
-
-const jpeg = sampleJpegBytes();
-
-const OWNER_ONLY_ROUTES: OwnerOnlyRoute[] = [
-  { name: "GET /api/page", method: "GET", path: () => "/api/page" },
-  {
-    name: "PUT /api/page/content",
-    method: "PUT",
-    path: () => "/api/page/content",
-    options: ({ revision }) => ({ json: { baseRevision: revision, content: sampleContent({ moments: [] }) } }),
-  },
-  {
-    name: "PUT /api/page/access",
-    method: "PUT",
-    path: () => "/api/page/access",
-    options: () => ({ json: { passphrase: OTHER_PASSPHRASE, hint: TEST_HINT } }),
-  },
-  {
-    name: "PUT /api/page/published",
-    method: "PUT",
-    path: () => "/api/page/published",
-    options: () => ({ json: { published: false } }),
-  },
-  { name: "POST /api/page/slug", method: "POST", path: () => "/api/page/slug" },
-  {
-    name: "POST /api/media",
-    method: "POST",
-    path: () => "/api/media?kind=image&width=100&height=100",
-    options: () => ({ body: jpeg, headers: { "Content-Type": "image/jpeg", "Content-Length": String(jpeg.byteLength) } }),
-  },
-  { name: "DELETE /api/media/:id", method: "DELETE", path: ({ spareMediaId }) => `/api/media/${spareMediaId}` },
-  { name: "GET /api/answer", method: "GET", path: () => "/api/answer" },
-  { name: "DELETE /api/answer", method: "DELETE", path: () => "/api/answer" },
-];
 
 /** 公開中・合言葉つき・写真つき・回答済みのページと、有効な閲覧Cookieを持つ閲覧者を用意する。 */
 async function arrange(): Promise<Scenario> {

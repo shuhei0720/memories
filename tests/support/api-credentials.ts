@@ -16,6 +16,13 @@ export const OTHER_PROOF = encodeBase64Url(new Uint8Array(32).fill(22));
 /** 誤ったパスワードから作られた導出値。 */
 export const WRONG_PROOF = encodeBase64Url(new Uint8Array(32).fill(33));
 
+/** 招待された人（メンバー）が初期設定で使う salt と導出値。 */
+export const MEMBER_SALT = encodeBase64Url(new Uint8Array(16).fill(4));
+export const MEMBER_PROOF = encodeBase64Url(new Uint8Array(32).fill(44));
+/** 2人目のメンバーの salt と導出値。 */
+export const SECOND_MEMBER_SALT = encodeBase64Url(new Uint8Array(16).fill(5));
+export const SECOND_MEMBER_PROOF = encodeBase64Url(new Uint8Array(32).fill(55));
+
 export const TEST_PASSPHRASE = "aikotoba2026";
 /** TEST_PASSPHRASE と同じ合言葉を、全角・大文字・空白入りで入力したもの。 */
 export const TEST_PASSPHRASE_VARIANT = " Ａｉｋｏｔｏｂａ　２０２６ ";

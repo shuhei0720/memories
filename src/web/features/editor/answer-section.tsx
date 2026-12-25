@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { AnswerRecord } from "../../../shared/viewing/viewing-api";
+import { ConfirmButton } from "./confirm-button";
 import { formatDateTime } from "../../lib/format-date-time";
 import { clearPendingAnswer, hasPendingAnswer, pendingAnswerStorage } from "../../lib/pending-answer";
 import { getAnswer, resetAnswer } from "./editor-api";
-import { ConfirmButton } from "./field";
 
 type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; answer: AnswerRecord | null };
 

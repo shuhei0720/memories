@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { ObjectStore } from "./object-store";
 
 /**
  * R2上のJSON文書の読み書き（docs/rules/storage.md）。
@@ -35,7 +36,7 @@ const MAX_UPDATE_ATTEMPTS = 3;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export async function readJson<T>(bucket: R2Bucket, key: string, schema: z.ZodType<T>): Promise<StoredJson<T> | null> {
+export async function readJson<T>(bucket: ObjectStore, key: string, schema: z.ZodType<T>): Promise<StoredJson<T> | null> {
   const object = await bucket.get(key);
   if (object === null) return null;
   let raw: unknown;
@@ -55,7 +56,7 @@ export async function readJson<T>(bucket: R2Bucket, key: string, schema: z.ZodTy
 
 /** 条件を満たして書けたら true、条件に落ちたら false。 */
 async function putIf<T>(
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   key: string,
   schema: z.ZodType<T>,
   value: T,
@@ -76,14 +77,14 @@ async function putIf<T>(
 }
 
 /** 存在しなければ作る。既にあれば上書きせず false を返す。 */
-export function createJson<T>(bucket: R2Bucket, key: string, schema: z.ZodType<T>, value: T): Promise<boolean> {
+export function createJson<T>(bucket: ObjectStore, key: string, schema: z.ZodType<T>, value: T): Promise<boolean> {
   // 「どの etag とも一致しない」= まだ存在しない、のときだけ書く（結合テストで挙動を確認済み）
   return putIf(bucket, key, schema, value, new Headers({ "If-None-Match": "*" }));
 }
 
 /** 読んだときの etag のままなら書く。他の更新が先に入っていたら（消えていた場合も）false を返す。 */
 export function replaceJson<T>(
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   key: string,
   schema: z.ZodType<T>,
   value: T,
@@ -98,7 +99,7 @@ export function replaceJson<T>(
  * apply が例外を投げたら、何も書かずにそのまま伝える。
  */
 export async function updateJson<T>(
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   key: string,
   schema: z.ZodType<T>,
   apply: (current: T | null) => T | Promise<T>,

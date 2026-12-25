@@ -12,29 +12,68 @@ export type SendOptions = {
   headers?: Record<string, string>;
   /** Origin ヘッダー。省略時は自サイト、null で付けない。 */
   origin?: string | null;
+  /** 実行文脈の waitUntil の受け口。渡すと、アプリが「接続が切れても最後まで走らせる」と預けた処理を受け取れる。 */
+  waitUntil?: (promise: Promise<unknown>) => void;
 };
 
 /**
- * ブラウザ1つ分の代わり。Cookie を覚えて次のリクエストに付け、状態を変えるメソッドには Origin を付ける。
+ * Cookie 置き場のキー。Path が `/` の Cookie は名前だけ（`mem_owner`）、それ以外は `名前@Path`（`mem_s_owner@/m/<ID>`）。
+ * ブラウザと同じく、名前と Path の組で別々に覚える。
+ */
+export function cookieKey(name: string, path = "/"): string {
+  return path === "/" ? name : `${name}@${path}`;
+}
+
+function parseCookieKey(key: string): { name: string; path: string } {
+  const separator = key.indexOf("@");
+  return separator < 0 ? { name: key, path: "/" } : { name: key.slice(0, separator), path: key.slice(separator + 1) };
+}
+
+/** Cookie の Path が、リクエストのパスに当てはまるか（ブラウザが Cookie を送る条件）。 */
+function pathMatches(cookiePath: string, requestPath: string): boolean {
+  return cookiePath === "/" || requestPath === cookiePath || requestPath.startsWith(`${cookiePath}/`);
+}
+
+/**
+ * ブラウザ1つ分の代わり。Cookie を覚えて、Path の合うリクエストにだけ付け、状態を変えるメソッドには Origin を付ける。
  * アプリは本物の Worker ランタイムとローカルR2の上でそのまま動かす（モックしない）。
  */
 export class TestClient {
-  readonly cookies = new Map<string, string>();
+  /**
+   * base: このブラウザが開いているスペースの前置き（管理者のスペースは ""、メンバーのスペースは `/m/<ID>`）。
+   * cookies: Cookie 置き場（キーは cookieKey を参照）。
+   */
+  constructor(
+    readonly base = "",
+    readonly cookies = new Map<string, string>(),
+  ) {}
+
+  /** 同じブラウザ（同じ Cookie 置き場）で、別のスペースを開く。 */
+  at(base: string): TestClient {
+    return new TestClient(base, this.cookies);
+  }
 
   async send(method: string, path: string, options: SendOptions = {}): Promise<Response> {
+    const url = new URL(`${ORIGIN}${this.base}${path}`);
     const headers = new Headers(options.headers);
     const origin = options.origin === undefined ? ORIGIN : options.origin;
     if (method !== "GET" && origin !== null) headers.set("Origin", origin);
-    if (this.cookies.size > 0) {
-      headers.set("Cookie", [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "));
-    }
+    const pairs = [...this.cookies]
+      .map(([key, value]) => ({ ...parseCookieKey(key), value }))
+      .filter((cookie) => pathMatches(cookie.path, url.pathname))
+      .map((cookie) => `${cookie.name}=${cookie.value}`);
+    if (pairs.length > 0) headers.set("Cookie", pairs.join("; "));
     let body = options.body;
     if (options.json !== undefined) {
       headers.set("Content-Type", "application/json");
       body = JSON.stringify(options.json);
     }
 
-    const response = await app.fetch(new Request(`${ORIGIN}${path}`, { method, headers, body }), env);
+    const executionCtx =
+      options.waitUntil === undefined
+        ? undefined
+        : ({ waitUntil: options.waitUntil, passThroughOnException: () => undefined } as unknown as ExecutionContext);
+    const response = await app.fetch(new Request(url, { method, headers, body }), env, executionCtx);
     this.remember(response);
     return response;
   }
@@ -61,9 +100,11 @@ export class TestClient {
       const separator = pair.indexOf("=");
       const name = pair.slice(0, separator);
       const value = pair.slice(separator + 1);
+      const pathAttribute = attributes.find((attribute) => attribute.toLowerCase().startsWith("path="));
+      const key = cookieKey(name, pathAttribute === undefined ? "/" : pathAttribute.slice("path=".length));
       const expired = value === "" || attributes.some((attribute) => attribute.toLowerCase() === "max-age=0");
-      if (expired) this.cookies.delete(name);
-      else this.cookies.set(name, value);
+      if (expired) this.cookies.delete(key);
+      else this.cookies.set(key, value);
     }
   }
 }

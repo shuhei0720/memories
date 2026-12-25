@@ -109,3 +109,33 @@ img {
   font-size: 0.95rem;
   letter-spacing: 0.1em;
 }
+
+/* 「見つかりません」の画面（どの画面のスタイルにも依存しない）。机に直接書く */
+.missing {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(12px + env(safe-area-inset-top)) 28px 12dvh;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-mincho);
+}
+
+.missing__body {
+  width: min(100%, 30rem);
+}
+
+.missing__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.8;
+}
+
+.missing__text {
+  margin: 0.8rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.9;
+}

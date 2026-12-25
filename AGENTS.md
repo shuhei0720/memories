@@ -13,6 +13,8 @@
 
 - TypeScript。ブラウザ側は React + Vite（SPA）、サーバー側は Hono on Cloudflare Workers
 - 永続化は Cloudflare R2 のみ（ページ文書はJSON、メディアはオブジェクト）。データベースは使わない
+- 招待制：最初の編集者（管理者）が、ほかの人（メンバー）を招待できる。編集者1人・ページ1つのまとまりを「スペース」と呼び、
+  メンバーのスペースは URL が `/m/<ID>/…`、保存先が `spaces/<ID>/…` に分かれる（`docs/rules/storage.md`・`security.md`）
 - テストは Vitest（単体：Node／結合：workerd + ローカルR2）と Playwright（E2E）
 
 ## ディレクトリ構成

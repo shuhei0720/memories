@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   clearPendingAnswer,
   hasPendingAnswer,
   isPendingAnswerFresh,
   loadPendingAnswer,
+  pendingAnswerKey,
   savePendingAnswer,
 } from "../../../../src/web/lib/pending-answer";
+import { setCurrentSpace } from "../../../../src/web/lib/space";
 
 function memoryStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -107,5 +109,50 @@ describe("まだ送れていない回答の控え", () => {
     expect(() => savePendingAnswer(brokenStorage, PENDING)).not.toThrow();
     expect(loadPendingAnswer(brokenStorage, ANSWERS, NOW)).toBeNull();
     expect(() => clearPendingAnswer(brokenStorage)).not.toThrow();
+  });
+});
+
+describe("控えの保存名（スペースごとに分ける）", () => {
+  const SPACE_ID = "abcdefghij012345";
+  const OTHER_ID = "zyxwvutsrq987654";
+
+  afterEach(() => {
+    setCurrentSpace(null);
+  });
+
+  it("管理者のスペースは、これまでの名前のまま", () => {
+    expect(pendingAnswerKey(null)).toBe("special-page:pending-answer");
+  });
+
+  it("メンバーのスペースは、IDの入った名前", () => {
+    expect(pendingAnswerKey(SPACE_ID)).toBe(`special-page:pending-answer:${SPACE_ID}`);
+  });
+
+  it("控えは、いまのスペースの名前で保存される", () => {
+    const storage = memoryStorage();
+    savePendingAnswer(storage, PENDING);
+    expect([...storage.data.keys()]).toEqual(["special-page:pending-answer"]);
+
+    setCurrentSpace(SPACE_ID);
+    savePendingAnswer(storage, PENDING);
+    expect([...storage.data.keys()]).toEqual(["special-page:pending-answer", `special-page:pending-answer:${SPACE_ID}`]);
+  });
+
+  it("ほかのスペースで残した控えは、読まれない・消されない", () => {
+    const storage = memoryStorage();
+    setCurrentSpace(SPACE_ID);
+    savePendingAnswer(storage, PENDING);
+
+    setCurrentSpace(OTHER_ID);
+    expect(hasPendingAnswer(storage)).toBe(false);
+    expect(loadPendingAnswer(storage, ANSWERS, NOW)).toBeNull();
+    clearPendingAnswer(storage);
+
+    setCurrentSpace(null);
+    expect(hasPendingAnswer(storage)).toBe(false);
+    expect(loadPendingAnswer(storage, ANSWERS, NOW)).toBeNull();
+
+    setCurrentSpace(SPACE_ID);
+    expect(loadPendingAnswer(storage, ANSWERS, NOW)).toEqual(PENDING);
   });
 });

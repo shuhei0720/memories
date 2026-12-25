@@ -7,10 +7,11 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
-    // SPA（vite build の出力）。/api と /media だけ Worker を通し、それ以外は静的アセットとして配信する
+    // SPA（vite build の出力）。API とメディア（メンバーのスペースの /m/<ID>/… を含む）だけ Worker を通し、
+    // それ以外は静的アセットとして配信する
     "directory": "./dist/client",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*"]
+    "run_worker_first": ["/api/*", "/media/*", "/m/*/api/*", "/m/*/media/*"]
   },
   "r2_buckets": [
     // デプロイ時にバケットが無ければ wrangler が自動で作成する

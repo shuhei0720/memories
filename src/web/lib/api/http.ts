@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from "../../../shared/http/api-error";
+import { withSpace } from "../space";
 
 /** APIがエラー応答を返したことを表す。code で分岐する。 */
 export class ApiError extends Error {
@@ -42,6 +43,7 @@ function timeoutMs(options: RequestOptions): number {
 
 /**
  * 同一オリジンのAPIを呼ぶ共通処理。成功時は本文（204 は undefined）を返す。
+ * path は /api/… で渡す。いまのスペースの前置き（メンバーなら /m/<ID>）は、ここで付ける。
  * 応答が来ない・本文を最後まで読めないときは NetworkError にする（読めなかった成功を、空の成功として返さない）。
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -62,7 +64,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   let text: string;
   let readable = true;
   try {
-    response = await fetch(path, {
+    response = await fetch(withSpace(path), {
       method: options.method ?? "GET",
       headers,
       body,

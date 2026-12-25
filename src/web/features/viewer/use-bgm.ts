@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { mediaUrl } from "../../../shared/media/media-api";
+import { mediaSrc } from "../../lib/media-src";
 
 export type Bgm = {
   /** BGMが設定されている。 */
@@ -40,7 +40,7 @@ export function useBgm(mediaId: string | null): Bgm {
 
   useEffect(() => {
     if (mediaId === null) return;
-    const audio = new Audio(mediaUrl(mediaId));
+    const audio = new Audio(mediaSrc(mediaId));
     audio.loop = true;
     audio.preload = "auto";
     audioRef.current = audio;

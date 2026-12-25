@@ -12,9 +12,9 @@ const RETRY_MS = 4000;
 /**
  * saved: すべて保存済み / pending: 未保存の変更があり、まもなく送る / saving: 送信中 /
  * retrying: 通信に失敗し、再試行を待っている / conflict: ほかの端末の保存と衝突した（利用者の選択待ち） /
- * signedOut: ログインが切れた / rejected: 内容が受け付けられなかった
+ * signedOut: ログインが切れた / rejected: 内容が受け付けられなかった / gone: ページが無くなった（スペースごと削除された）
  */
-export type SaveState = "saved" | "pending" | "saving" | "retrying" | "conflict" | "signedOut" | "rejected";
+export type SaveState = "saved" | "pending" | "saving" | "retrying" | "conflict" | "signedOut" | "rejected" | "gone";
 
 export type Autosave = {
   content: PageContent;
@@ -43,6 +43,8 @@ export function useAutosave(initial: { content: PageContent; revision: number })
   const revisionRef = useRef(initial.revision);
   const conflictRevisionRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
+  /** ページが無くなった（スペースごと削除された）。保存できる見込みが無い。 */
+  const goneRef = useRef(false);
   const stoppedRef = useRef(false);
   /** 送ったが、保存されたかどうか分からない内容。 */
   const unconfirmedRef = useRef<PageContent | null>(null);
@@ -92,6 +94,11 @@ export function useAutosave(initial: { content: PageContent; revision: number })
         } else if (cause instanceof ApiError && cause.status === 401) {
           stoppedRef.current = true;
           setState("signedOut");
+        } else if (cause instanceof ApiError && cause.status === 404) {
+          // 送り直しても変わらないので、再試行しない
+          stoppedRef.current = true;
+          goneRef.current = true;
+          setState("gone");
         } else if (cause instanceof ApiError && cause.status === 400) {
           // 次に内容を書き換えたときに、もう一度送る
           unconfirmedRef.current = null;
@@ -149,6 +156,8 @@ export function useAutosave(initial: { content: PageContent; revision: number })
       if (document.hidden) void runRef.current();
     };
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      // ページごと無くなっていたら、待っても保存できない。引き止めない
+      if (goneRef.current) return;
       if (dirtyRef.current || inFlightRef.current) event.preventDefault();
     };
     document.addEventListener("visibilitychange", onHide);

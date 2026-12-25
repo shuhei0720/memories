@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import type { ViewContent } from "../../../shared/viewing/viewing-api";
 import { ApiError } from "../../lib/api/http";
 import { BootIndicator } from "../../lib/boot-indicator";
+import { NotFoundScreen } from "../../lib/not-found-screen";
 import { Gate } from "./gate";
-import NotFoundScreen from "./not-found-screen";
 import { Stage } from "./stage";
 import { getViewContent, openView } from "./viewer-api";
 

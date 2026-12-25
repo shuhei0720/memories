@@ -1,10 +1,10 @@
 import { type ChangeEvent, useRef, useState } from "react";
-import { mediaUrl } from "../../../shared/media/media-api";
 import { checkUpload, MEDIA_RULES } from "../../../shared/media/media-rules";
 import type { PageContent } from "../../../shared/page/page-content";
+import { ConfirmButton } from "./confirm-button";
+import { mediaSrc } from "../../lib/media-src";
 import { audioContentType } from "./audio-type";
-import { uploadMedia } from "./editor-api";
-import { ConfirmButton } from "./field";
+import { isStorageFull, STORAGE_FULL_MESSAGE, uploadMedia } from "./editor-api";
 
 type Props = {
   content: PageContent;
@@ -44,8 +44,8 @@ export function BgmSection({ content, update, onUploading }: Props) {
       const media = await uploadMedia("audio", file.slice(0, file.size, check.contentType), 0, 0);
       // 前の曲は、この変更の保存が済んだあとで自動的に削除される
       update((current) => ({ ...current, bgmMediaId: media.id }));
-    } catch {
-      setMessage("アップロードに失敗しました。通信環境を確認して、もう一度お試しください。");
+    } catch (cause) {
+      setMessage(isStorageFull(cause) ? STORAGE_FULL_MESSAGE : "アップロードに失敗しました。通信環境を確認して、もう一度お試しください。");
     } finally {
       setBusy(false);
       onUploading(false);
@@ -63,7 +63,7 @@ export function BgmSection({ content, update, onUploading }: Props) {
 
       {content.bgmMediaId && (
         <div className="bgm" data-testid="bgm-current">
-          <audio controls preload="none" src={mediaUrl(content.bgmMediaId)} />
+          <audio controls preload="none" src={mediaSrc(content.bgmMediaId)} />
           <ConfirmButton label="音楽をはずす" confirmLabel="はずす" onConfirm={() => update((current) => ({ ...current, bgmMediaId: null }))} />
         </div>
       )}

@@ -8,7 +8,13 @@ import { AppError, notFound } from "./app-error";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 /** 認証まわりの拒否として記録するコード（docs/rules/logging.md: 認証の失敗は記録する）。 */
-const AUTH_REJECTIONS = new Set(["invalid_credentials", "wrong_passphrase", "too_many_attempts", "bad_origin"]);
+const AUTH_REJECTIONS = new Set([
+  "invalid_credentials",
+  "wrong_passphrase",
+  "invalid_invite",
+  "too_many_attempts",
+  "bad_origin",
+]);
 
 const INTERNAL_ERROR: ApiErrorBody = {
   error: { code: "internal_error", message: "サーバーでエラーが発生しました。時間をおいてやり直してください" },

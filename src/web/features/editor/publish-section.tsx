@@ -3,8 +3,11 @@ import type { EditorPage } from "../../../shared/page/page-api";
 import { PAGE_LIMITS, type PageContent } from "../../../shared/page/page-content";
 import { normalizePassphrase } from "../../../shared/page/passphrase";
 import { buildScenes, type Scene } from "../../../shared/page/scenes";
+import { ConfirmButton } from "./confirm-button";
+import { copyText } from "../../lib/copy-text";
+import { withSpace } from "../../lib/space";
 import { getPage, regenerateSlug, setPublished, updateAccess } from "./editor-api";
-import { ConfirmButton, TextField } from "./field";
+import { TextField } from "./field";
 import { QrCode } from "./qr-code";
 import { ShareCard } from "./share-card";
 
@@ -39,16 +42,8 @@ const CHANGED_ELSEWHERE = "ほかの端末での変更を反映しました。�
 const OLD_CARD_VOID = "前のURLのカードは使えません。";
 const UNVERIFIED = "操作が反映されたか確かめられません。通信が戻ってから、画面を開き直して、URLと公開の状態を確かめてください。";
 
-const shareUrl = (slug: string) => `${location.origin}/s/${slug}`;
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** 相手に渡すURL。メンバーのスペースでは /m/<ID>/s/… になる。 */
+const shareUrl = (slug: string) => `${location.origin}${withSpace(`/s/${slug}`)}`;
 
 /** 公開の設定。合言葉・公開の切り替え・URLとQRコード・相手に渡すカード。 */
 export function PublishSection({ access, content, onChange }: Props) {

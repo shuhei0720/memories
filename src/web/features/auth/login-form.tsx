@@ -3,7 +3,12 @@ import type { AuthStatus } from "../../../shared/auth/auth-api";
 import { ApiError } from "../../lib/api/http";
 import { loginOwner } from "./auth-api";
 
-type Props = { kdf: NonNullable<AuthStatus["kdf"]>; onDone: () => void };
+type Props = {
+  kdf: NonNullable<AuthStatus["kdf"]>;
+  onDone: () => void;
+  /** フォームの上に添える案内（招待リンクが使用済みだった、など）。 */
+  note?: string;
+};
 
 function messageFor(cause: unknown): string {
   if (cause instanceof ApiError && cause.code === "invalid_credentials") {
@@ -17,7 +22,7 @@ function messageFor(cause: unknown): string {
   return "ログインに失敗しました。通信環境を確認して、もう一度お試しください。";
 }
 
-export function LoginForm({ kdf, onDone }: Props) {
+export function LoginForm({ kdf, onDone, note }: Props) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +44,11 @@ export function LoginForm({ kdf, onDone }: Props) {
     <form className="auth__card" onSubmit={submit}>
       <p className="auth__eyebrow">編集者の入口</p>
       <h1 className="auth__title">ログイン</h1>
+      {note && (
+        <p className="auth__lead" data-testid="login-note">
+          {note}
+        </p>
+      )}
       <label className="auth__field">
         <span>パスワード</span>
         <input

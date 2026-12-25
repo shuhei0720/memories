@@ -1,10 +1,11 @@
 import { type ChangeEvent, useRef, useState } from "react";
-import { mediaUrl } from "../../../shared/media/media-api";
 import { checkUpload } from "../../../shared/media/media-rules";
 import { PAGE_LIMITS, type Moment, type PageContent } from "../../../shared/page/page-content";
+import { ConfirmButton } from "./confirm-button";
+import { mediaSrc } from "../../lib/media-src";
 import { randomId } from "../../lib/random-id";
-import { uploadMedia } from "./editor-api";
-import { ConfirmButton, TextArea, TextField } from "./field";
+import { isStorageFull, STORAGE_FULL_MESSAGE, uploadMedia } from "./editor-api";
+import { TextArea, TextField } from "./field";
 import { prepareImage } from "./prepare-image";
 
 type Props = {
@@ -48,6 +49,7 @@ export function MomentsSection({ content, update, onUploading }: Props) {
 
     const files = chosen.slice(0, room);
     let failed = 0;
+    let full = false;
     setMessage(null);
     setProgress({ done: 0, total: files.length });
     onUploading(true);
@@ -63,7 +65,12 @@ export function MomentsSection({ content, update, onUploading }: Props) {
         update((current) =>
           current.moments.length >= PAGE_LIMITS.moments ? current : { ...current, moments: [...current.moments, moment] },
         );
-      } catch {
+      } catch (cause) {
+        if (isStorageFull(cause)) {
+          // 保存できる上限に達した。残りを送っても同じなので、ここでやめる
+          full = true;
+          break;
+        }
         failed += 1;
       }
       setProgress({ done: position + 1, total: files.length });
@@ -72,6 +79,7 @@ export function MomentsSection({ content, update, onUploading }: Props) {
     setProgress(null);
     onUploading(false);
     const notes: string[] = [];
+    if (full) notes.push(STORAGE_FULL_MESSAGE);
     if (failed > 0) notes.push(`${failed}枚は追加できませんでした（読み込めない形式か、通信の失敗です）。`);
     if (chosen.length > files.length) notes.push(`写真は${PAGE_LIMITS.moments}枚までです。入りきらない分は追加していません。`);
     setMessage(notes.length > 0 ? notes.join(" ") : null);
@@ -91,7 +99,7 @@ export function MomentsSection({ content, update, onUploading }: Props) {
         {moments.map((moment, position) => (
           <li key={moment.id} className="moment-item" data-testid="moment-item">
             <div className="moment-item__media">
-              <img src={mediaUrl(moment.mediaId)} alt={`${position + 1}枚目の写真`} loading="lazy" decoding="async" />
+              <img src={mediaSrc(moment.mediaId)} alt={`${position + 1}枚目の写真`} loading="lazy" decoding="async" />
               <span className="moment-item__number">{position + 1}</span>
             </div>
             <div className="moment-item__fields">

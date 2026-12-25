@@ -35,6 +35,33 @@ export default tseslint.config(
     },
   },
   {
+    // docs/rules/storage.md: 機能は、入口が決めた保存先（currentSpace）だけを使う。素のバケットに触れてよいのは spaces だけ
+    files: ["src/worker/features/**/*.ts"],
+    ignores: ["src/worker/features/spaces/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[property.name='BUCKET']",
+          message: "機能から素のバケットを使わない（currentSpace(c) の保存先を使う。docs/rules/storage.md）",
+        },
+      ],
+    },
+  },
+  {
+    // docs/rules/security.md: 利用者が入力した文字列を HTML として差し込まない
+    files: ["src/web/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML を使わない（docs/rules/security.md）",
+        },
+      ],
+    },
+  },
+  {
     // src/shared は I/O を持たない純粋なコードだけを置く
     files: ["src/shared/**/*.ts"],
     rules: {

@@ -1,6 +1,7 @@
 /**
  * 構造化ログ（docs/rules/logging.md）。業務コードは console を直接使わず、必ずここを通す。
- * 書いてよいのは要約だけ。パスワード・合言葉・トークン・slug・リクエストURL・ページの内容・回答の内容は渡さない。
+ * 書いてよいのは要約だけ。パスワード・合言葉・トークン・slug・リクエストURL・ページの内容・回答の内容・
+ * 招待コードとそのハッシュ・認証の世代・スペースのIDと名前は渡さない（一覧は docs/rules/logging.md）。
  */
 
 /** 要約として記録できる値。オブジェクトを丸ごと渡せないよう、単純な値だけにする。 */
@@ -27,7 +28,7 @@ function write(level: Level, name: string, fields: LogFields, err?: unknown): vo
 }
 
 export const log = {
-  /** 重要イベントだけ（初期設定の完了、公開状態の切り替え、回答の記録）。 */
+  /** 重要イベントだけ（どのイベントかは docs/rules/logging.md）。 */
   info: (name: string, fields: LogFields) => write("info", name, fields),
   /** err: 失敗の原因があれば渡す（`{ name, message, stack }` に整形して記録する）。 */
   warn: (name: string, fields: LogFields, err?: unknown) => write("warn", name, fields, err),

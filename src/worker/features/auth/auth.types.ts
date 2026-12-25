@@ -14,13 +14,12 @@ export const ownerDocSchema = z.object({
 });
 export type OwnerDoc = z.infer<typeof ownerDocSchema>;
 
-/** `auth/login-attempts.json` の形。ログインの試行回数の窓。 */
-export const loginAttemptsDocSchema = z.object({
+/** `auth/login-attempts.json`・`auth/confirm-attempts.json` の形。試行回数の窓（ログインと、パスワードの再入力で別々に持つ）。 */
+export const attemptsDocSchema = z.object({
   schemaVersion: z.literal(1),
   windowStartedAt: z.number(),
   attempts: z.number().int().min(0),
 });
-export type LoginAttemptsDoc = z.infer<typeof loginAttemptsDocSchema>;
 
 /** 発行したトークンと、Cookie に付ける有効期間。 */
 export type IssuedSession = { token: string; maxAgeSec: number };

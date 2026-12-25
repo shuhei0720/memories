@@ -1,7 +1,7 @@
 import { type CSSProperties, type PointerEvent, useEffect, useReducer, useRef, useState } from "react";
-import { mediaUrl } from "../../../shared/media/media-api";
 import { momentDurationMs } from "../../../shared/page/moment-duration";
 import type { Moment } from "../../../shared/page/page-content";
+import { mediaSrc } from "../../lib/media-src";
 import { initialMomentsState, type LoadState, loadTimeoutMs, reduceMoments } from "./moments-playback";
 import { usePrefetchImages } from "./use-prefetch-images";
 
@@ -68,7 +68,7 @@ export function MomentsScene({ moments, onDone }: Props) {
   }, []);
 
   // 少し先の写真まで取り寄せておく（電波が一瞬切れても、次の写真はもう手元にある）
-  usePrefetchImages(moments.slice(index + 2, index + 2 + PREFETCH_AHEAD).map((moment) => mediaUrl(moment.mediaId)));
+  usePrefetchImages(moments.slice(index + 2, index + 2 + PREFETCH_AHEAD).map((moment) => mediaSrc(moment.mediaId)));
 
   // 読み込みの失敗は、すぐには「読めない写真」と決めず、間隔をあけて取り直す。飛ばすのは時間切れのときだけ
   const reloadLater = (position: number) => {
@@ -120,7 +120,7 @@ export function MomentsScene({ moments, onDone }: Props) {
       {mounted.map(({ moment, position }) => {
         const reload = reloads[position] ?? 0;
         // 取り直すときは、失敗した取得の結果が使い回されないようにアドレスを変える
-        const url = reload === 0 ? mediaUrl(moment.mediaId) : `${mediaUrl(moment.mediaId)}?retry=${reload}`;
+        const url = reload === 0 ? mediaSrc(moment.mediaId) : `${mediaSrc(moment.mediaId)}?retry=${reload}`;
         const style = {
           "--duration": `${momentDurationMs(moment.caption) + CROSSFADE_MS}ms`,
           "--ratio": moment.width / moment.height,

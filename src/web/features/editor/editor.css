@@ -64,14 +64,16 @@
 .editor__save[data-state="retrying"],
 .editor__save[data-state="conflict"],
 .editor__save[data-state="signedOut"],
-.editor__save[data-state="rejected"] {
+.editor__save[data-state="rejected"],
+.editor__save[data-state="gone"] {
   color: var(--danger);
 }
 
 .editor__save[data-state="retrying"]::before,
 .editor__save[data-state="conflict"]::before,
 .editor__save[data-state="signedOut"]::before,
-.editor__save[data-state="rejected"]::before {
+.editor__save[data-state="rejected"]::before,
+.editor__save[data-state="gone"]::before {
   background: var(--danger);
 }
 

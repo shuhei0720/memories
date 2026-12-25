@@ -1,7 +1,8 @@
 import { type SyntheticEvent, useMemo, useState } from "react";
-import { mediaUrl } from "../../../shared/media/media-api";
 import { buildScenes, type Scene } from "../../../shared/page/scenes";
 import type { ViewContent } from "../../../shared/viewing/viewing-api";
+import { mediaSrc } from "../../lib/media-src";
+import { withSpace } from "../../lib/space";
 import { FinaleScene } from "./finale-scene";
 import { LetterScene } from "./letter-scene";
 import { MomentsScene } from "./moments-scene";
@@ -45,7 +46,7 @@ export function Stage({ view, preview }: Props) {
 
   // はじまりの画面の間に最初の数枚を取り寄せ、写真の出だしで待たせない
   const firstPhotos = useMemo(
-    () => content.moments.slice(0, OPENING_PREFETCH).map((moment) => mediaUrl(moment.mediaId)),
+    () => content.moments.slice(0, OPENING_PREFETCH).map((moment) => mediaSrc(moment.mediaId)),
     [content.moments],
   );
   usePrefetchImages(step.at === "opening" ? firstPhotos : []);
@@ -122,7 +123,7 @@ export function Stage({ view, preview }: Props) {
       {preview && (
         <p className="stage__badge" role="status">
           プレビュー（回答は記録されません）
-          <a href="/edit">編集にもどる</a>
+          <a href={withSpace("/edit")}>編集にもどる</a>
         </p>
       )}
       {bgm.available && step.at !== "opening" && (

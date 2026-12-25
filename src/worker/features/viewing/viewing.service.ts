@@ -9,7 +9,8 @@ import type {
 } from "../../../shared/viewing/viewing-api";
 import { AppError, invalidInput, notFound, tooManyAttempts } from "../../lib/http/app-error";
 import { reserveAttempt } from "../../lib/rate-limit/reserve-attempt";
-import { issueViewerSession } from "../auth/auth.service";
+import type { ObjectStore } from "../../lib/storage/object-store";
+import { hasOwner, issueViewerSession } from "../auth/auth.service";
 import type { IssuedSession, Session } from "../auth/auth.types";
 import { viewerCanRead } from "../page/page-doc";
 import { findPage, findPageBySlug } from "../page/page.service";
@@ -28,9 +29,16 @@ export type OpenResult = { info: ViewInfo; viewerSession: IssuedSession | null }
 /**
  * 閲覧URLを開く。存在しない slug と非公開ページは区別せず 404。
  * プレビューは、編集者が明示的に指定したときだけ（それ以外は編集者の端末でも通常の閲覧者として扱う）。
+ * store はページの保存先、authStore は認証情報の保存先（閲覧の許可は、そこにある署名鍵で発行する）。
  */
-export async function openView(bucket: R2Bucket, request: OpenRequest, session: Session, now: Date): Promise<OpenResult> {
-  const doc = await findPageBySlug(bucket, request.slug);
+export async function openView(
+  store: ObjectStore,
+  authStore: ObjectStore,
+  request: OpenRequest,
+  session: Session,
+  now: Date,
+): Promise<OpenResult> {
+  const doc = await findPageBySlug(store, request.slug);
   if (doc === null) throw notFound();
   if (request.preview === true && session.isOwner) {
     return { info: { state: "open", preview: true }, viewerSession: null };
@@ -39,20 +47,30 @@ export async function openView(bucket: R2Bucket, request: OpenRequest, session: 
   if (viewerCanRead(doc, session.viewerGateId)) {
     return { info: { state: "open", preview: false }, viewerSession: null };
   }
+  // 編集者がいない（パスワードを決め直している途中の）スペースのページは、無いものとして扱う。
+  // 合言葉つきでも、ロック画面やヒントを出さない
+  if (!(await hasOwner(authStore))) throw notFound();
   if (doc.passphrase === null) {
     // 合言葉なしのページは、URLを知っていることが閲覧の条件
-    return { info: { state: "open", preview: false }, viewerSession: await issueViewerSession(bucket, doc.gateId, now) };
+    return { info: { state: "open", preview: false }, viewerSession: await issueViewerSession(authStore, doc.gateId, now) };
   }
   return { info: { state: "locked", hint: doc.passphraseHint }, viewerSession: null };
 }
 
 /** 合言葉を照合し、通れば閲覧トークンを発行する。先に試行を数え、数えられたリクエストだけが照合に進む。 */
-export async function unlockView(bucket: R2Bucket, request: UnlockRequest, now: Date): Promise<IssuedSession> {
-  const doc = await findPageBySlug(bucket, request.slug);
+export async function unlockView(
+  store: ObjectStore,
+  authStore: ObjectStore,
+  request: UnlockRequest,
+  now: Date,
+): Promise<IssuedSession> {
+  const doc = await findPageBySlug(store, request.slug);
   if (doc === null || !doc.published) throw notFound();
+  // 編集者がいないスペースでは、合言葉の正誤も答えない（照合の前に 404）
+  if (!(await hasOwner(authStore))) throw notFound();
 
   if (doc.passphrase !== null) {
-    const reservation = await reserveAttempt(unlockAttemptStore(bucket, doc.gateId), now.getTime());
+    const reservation = await reserveAttempt(unlockAttemptStore(store, doc.gateId), now.getTime());
     if (!reservation.allowed) throw tooManyAttempts(reservation.retryAfterSec, reservation.cause);
     if (!(await matchesPassphrase(doc.passphrase, request.passphrase))) {
       throw new AppError(401, "wrong_passphrase", "合言葉が違います", {
@@ -60,11 +78,11 @@ export async function unlockView(bucket: R2Bucket, request: UnlockRequest, now: 
       });
     }
   }
-  return issueViewerSession(bucket, doc.gateId, now);
+  return issueViewerSession(authStore, doc.gateId, now);
 }
 
 /** ページの内容と回答の状態。編集者（プレビュー用）か、公開中のページの有効な閲覧者だけが読める。 */
-export async function getViewContent(bucket: R2Bucket, session: Session): Promise<ViewContent> {
+export async function getViewContent(bucket: ObjectStore, session: Session): Promise<ViewContent> {
   const doc = await findPage(bucket);
   if (doc === null) throw notFound();
   if (!session.isOwner) {
@@ -81,7 +99,7 @@ export async function getViewContent(bucket: R2Bucket, session: Session): Promis
  * 残るのは最初の一回だけで、2回目以降は最初の記録を返す。
  */
 export async function recordAnswer(
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   request: AnswerRequest,
   session: Session,
   now: Date,
@@ -105,12 +123,12 @@ export async function recordAnswer(
   return { answer: toRecord(winner), created: false };
 }
 
-export async function getAnswerStatus(bucket: R2Bucket): Promise<AnswerStatus> {
+export async function getAnswerStatus(bucket: ObjectStore): Promise<AnswerStatus> {
   const answer = await readAnswer(bucket);
   return { answer: answer === null ? null : toRecord(answer) };
 }
 
 /** 回答の記録を消す（リハーサルの記録を消して、本番の回答を受けられるようにする）。 */
-export function resetAnswer(bucket: R2Bucket): Promise<void> {
+export function resetAnswer(bucket: ObjectStore): Promise<void> {
   return deleteAnswer(bucket);
 }

@@ -1,4 +1,4 @@
-import { mediaUrl, type UploadedMedia } from "../../../shared/media/media-api";
+import type { UploadedMedia } from "../../../shared/media/media-api";
 import type { MediaKind } from "../../../shared/media/media-rules";
 import type {
   AccessRequest,
@@ -10,7 +10,8 @@ import type {
 } from "../../../shared/page/page-api";
 import type { PageContent } from "../../../shared/page/page-content";
 import type { AnswerStatus } from "../../../shared/viewing/viewing-api";
-import { api } from "../../lib/api/http";
+import { api, ApiError } from "../../lib/api/http";
+import { mediaSrc } from "../../lib/media-src";
 
 export function getPage(): Promise<EditorPage> {
   return api<EditorPage>("/api/page");
@@ -31,6 +32,14 @@ export function setPublished(published: boolean): Promise<PublishedResponse> {
 export function regenerateSlug(): Promise<SlugResponse> {
   return api<SlugResponse>("/api/page/slug", { method: "POST" });
 }
+
+/** 写真・音楽の保存が、スペースの上限（数・大きさの合計）で断られたか。通信の失敗と区別して伝える。 */
+export function isStorageFull(cause: unknown): boolean {
+  return cause instanceof ApiError && cause.code === "storage_full";
+}
+
+export const STORAGE_FULL_MESSAGE =
+  "保存できる写真・音楽の数か大きさの上限に達しました。ページで使っていない写真や音楽をはずすと、空きができます。はずしても変わらないときは、1日ほどおいてから、もう一度お試しください。";
 
 /** メディアを送る。blob.type が Content-Type になる。写真以外は width・height に 0 を渡す。 */
 export function uploadMedia(kind: MediaKind, blob: Blob, width: number, height: number): Promise<UploadedMedia> {
@@ -64,7 +73,7 @@ export async function findMissingMedia(ids: readonly string[]): Promise<string[]
       const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
       try {
         // 先頭の1バイトだけ求める。ブラウザに残っている写しではなく、保存先に確かめる
-        const response = await fetch(mediaUrl(id), {
+        const response = await fetch(mediaSrc(id), {
           headers: { Range: "bytes=0-0" },
           credentials: "same-origin",
           cache: "no-store",

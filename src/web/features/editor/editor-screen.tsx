@@ -6,16 +6,26 @@ import { referencedMediaIds, withoutMedia } from "../../../shared/page/media-ref
 import type { EditorPage } from "../../../shared/page/page-api";
 import { ApiError } from "../../lib/api/http";
 import { BootIndicator } from "../../lib/boot-indicator";
+import { NotFoundScreen } from "../../lib/not-found-screen";
+import { currentSpaceId, withSpace } from "../../lib/space";
 import { logoutOwner } from "../auth/auth-api";
+import { SpacesSection } from "../spaces/spaces-section";
 import { AnswerSection } from "./answer-section";
 import { BgmSection } from "./bgm-section";
 import { findMissingMedia, getPage } from "./editor-api";
+import { EditorAddress } from "./editor-address";
 import { MomentsSection } from "./moments-section";
 import { type Access, accessOf, PublishSection } from "./publish-section";
 import { FinaleSection, LetterSection, OpeningSection, QuestionSection } from "./text-sections";
 import { type SaveState, useAutosave } from "./use-autosave";
 
-type Loaded = { kind: "loading" } | { kind: "signedOut" } | { kind: "failed" } | { kind: "ready"; page: EditorPage };
+type Loaded =
+  | { kind: "loading" }
+  | { kind: "signedOut" }
+  /** このスペースは無い（招待が削除された、URLが違う）。 */
+  | { kind: "missing" }
+  | { kind: "failed" }
+  | { kind: "ready"; page: EditorPage };
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: "保存済み",
@@ -25,6 +35,7 @@ const SAVE_LABELS: Record<SaveState, string> = {
   conflict: "保存が止まっています",
   signedOut: "ログインが切れました",
   rejected: "保存できませんでした",
+  gone: "このページは見つかりません",
 };
 
 /** 編集画面。ページの状態を読み込み、ログインしていなければ入口へ戻す。 */
@@ -40,7 +51,9 @@ export default function EditorScreen() {
       },
       (cause: unknown) => {
         if (cancelled) return;
-        setState(cause instanceof ApiError && cause.status === 401 ? { kind: "signedOut" } : { kind: "failed" });
+        if (cause instanceof ApiError && cause.status === 401) setState({ kind: "signedOut" });
+        else if (cause instanceof ApiError && cause.status === 404) setState({ kind: "missing" });
+        else setState({ kind: "failed" });
       },
     );
     return () => {
@@ -55,6 +68,7 @@ export default function EditorScreen() {
 
   if (state.kind === "loading") return <BootIndicator />;
   if (state.kind === "signedOut") return <Redirect to="/" />;
+  if (state.kind === "missing") return <NotFoundScreen />;
   if (state.kind === "failed") {
     return (
       <main className="editor editor--center">
@@ -135,8 +149,18 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
     }
   };
 
-  const openPreview = () => void leaveTo(async () => undefined, `/s/${access.slug}?preview=1`);
-  const logout = () => void leaveTo(logoutOwner, "/");
+  // ページを読み込み直す移動なので、スペースの前置きを自分で付ける
+  const openPreview = () => void leaveTo(async () => undefined, withSpace(`/s/${access.slug}?preview=1`));
+  const gone = state === "gone";
+  const logout = () => {
+    if (gone) {
+      // ページごと無くなっている。保存もログアウトもできないので、待たずに入口へ移る（「見つかりません」の画面になる）
+      location.assign(withSpace("/"));
+      return;
+    }
+    void leaveTo(logoutOwner, withSpace("/"));
+  };
+  const isMember = currentSpaceId() !== null;
 
   return (
     <main className="editor">
@@ -152,7 +176,7 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
             </p>
           )}
         </div>
-        <button type="button" className="button button--primary" disabled={leaving || uploading} onClick={openPreview}>
+        <button type="button" className="button button--primary" disabled={leaving || uploading || gone} onClick={openPreview}>
           プレビュー
         </button>
       </header>
@@ -183,9 +207,14 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
         {state === "signedOut" && (
           <div className="banner" role="alert">
             <p>ログインの期限が切れました。ログインし直してください（保存されていない変更は消えます）。</p>
-            <a className="button button--primary" href="/">
+            <a className="button button--primary" href={withSpace("/")}>
               ログイン画面へ
             </a>
+          </div>
+        )}
+        {state === "gone" && (
+          <div className="banner" role="alert">
+            <p>このページは見つかりません。招待した人に確認してください（ここでの変更は保存されません）。</p>
           </div>
         )}
         {state === "rejected" && (
@@ -202,6 +231,8 @@ function Editor({ page, onReload }: { page: EditorPage; onReload: () => void }) 
         <FinaleSection content={content} update={update} />
         <PublishSection access={access} content={content} onChange={setAccess} />
         <AnswerSection />
+        {/* 招待の管理は管理者だけ。メンバーには、次に開くためのURLを案内する */}
+        {isMember ? <EditorAddress /> : <SpacesSection />}
 
         <footer className="editor__footer">
           <button type="button" className="button button--quiet" disabled={leaving || uploading} onClick={logout}>

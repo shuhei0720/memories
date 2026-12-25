@@ -159,3 +159,39 @@ export async function readQr(image: Locator): Promise<{ width: number; height: n
   const data = new Uint8ClampedArray(Buffer.from(pixels, "base64"));
   return { width, height, text: jsQR(data, width, height)?.data ?? null };
 }
+
+/** 招待した人（メンバー）が決めるパスワード。 */
+export const MEMBER_PASSWORD = "test-member-password";
+
+/** 管理者の編集画面で招待リンクを作り、そのURL（# より後ろに招待コードが付いたもの）を返す。 */
+export async function createInvite(page: Page, label: string): Promise<string> {
+  const spaces = section(page, "招待");
+  await spaces.getByLabel("名前（あなたにだけ見えるメモ）").fill(label);
+  await spaces.getByRole("button", { name: "招待リンクを作る" }).click();
+  return (await issuedInvite(page, label).getByTestId("invite-url").innerText()).trim();
+}
+
+/** 作ったばかりの招待リンクの欄（閉じるまで出ている）。 */
+export function issuedInvite(page: Page, label: string): Locator {
+  return page.getByTestId("invite-issued").filter({ hasText: `「${label}」への招待リンク` });
+}
+
+/** 招待リンクを開いて、パスワードを決め、編集画面に入る。 */
+export async function joinAsMember(page: Page, inviteUrl: string, password = MEMBER_PASSWORD): Promise<void> {
+  await page.goto(inviteUrl);
+  await page.getByLabel("パスワード（8文字以上）").fill(password);
+  await page.getByLabel("パスワード（確認）").fill(password);
+  await page.getByRole("button", { name: "設定して編集をはじめる" }).click();
+  await expect(page.getByRole("heading", { name: "特設ページの編集" })).toBeVisible({ timeout: 20_000 });
+}
+
+/** 招待した人の一覧の1件。 */
+export function spaceItem(page: Page, label: string): Locator {
+  return page.getByTestId("space-item").filter({ hasText: label });
+}
+
+/** 招待リンクの作り直し・削除の確認に、管理者のパスワードを入れて実行する。 */
+export async function confirmWithPassword(item: Locator, button: "作り直す" | "削除する", password = PASSWORD): Promise<void> {
+  await item.getByLabel("確認のため、あなたの編集用パスワード").fill(password);
+  await item.getByRole("button", { name: button, exact: true }).click();
+}
